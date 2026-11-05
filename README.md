@@ -24,18 +24,86 @@ Este projeto divide-se em duas investigações computacionais complementares:
 
 ## Parte 1 – Aprendizado Supervisionado e Ensembles
 
-> *Seção reservada para a documentação da Parte 1 do trabalho.*
+A implementação está em `Aprendizado Supervisionado/analise.py`. O script executa, em sequência, as etapas descritas abaixo e salva todas as figuras em `Aprendizado Supervisionado/figures/`.
 
-* **Base de Dados:** *(Nome, link UCI/Kaggle, número de instâncias, atributos e classe alvo)*
-* **Análise Exploratória (EDA):** Distribuição do alvo, valores ausentes, correlações e visualizações.
-* **Preparo dos Dados:** Divisão treino/teste estratificada, validação cruzada (5-fold) e prevenção de vazamento de dados via `Pipeline`.
-* **Modelos Avaliados:**
-  1. Árvore de Decisão (`DecisionTreeClassifier`)
-  2. K-Vizinhos Mais Próximos (`KNeighborsClassifier`)
-  3. Máquina de Vetores de Suporte (`SVC`)
-  4. Floresta Aleatória (`RandomForestClassifier`)
-  5. AdaBoost (`AdaBoostClassifier`)
-* **Métricas Reportadas:** Acurácia, Precisão Macro, Revocação Macro, F1 Macro e Matriz de Confusão.
+### 1. Base de Dados
+
+* **Nome:** *Billboard Hot 100 – Spotify Audio Features (enriched)*
+* **Arquivo:** `Aprendizado Supervisionado/billboard_hot_100_spotify_audio_features_enriched.csv`
+* **Instâncias:** 32.503 músicas (32.366 `song_id` únicos)
+* **Atributos:** 33 colunas (metadados textuais, features de áudio do Spotify e rótulos derivados da parada)
+* **Classe alvo:** `chart_success_tier` – problema de **classificação multiclasse** com 4 níveis de sucesso na parada:
+
+  | Classe | Significado | Instâncias |
+  |---|---|---|
+  | `hot_100_entry` | Entrou no Hot 100 | 16.466 |
+  | `top_forty_hit` | Alcançou o Top 40 | 9.601 |
+  | `top_ten_smash` | Alcançou o Top 10 | 5.108 |
+  | `historic_number_one` | Chegou ao 1º lugar | 1.328 |
+
+* **Observação sobre vazamento de dados (*data leakage*):** as colunas `peak_position`, `weeks_on_chart`, `evidence_span`, `cot_rationale`, `confidence_score`, `hit_longevity_profile`, `acoustic_mood_cluster` e `musical_era` foram **descartadas** dos preditores, pois derivam direta ou indiretamente da própria posição na parada (o alvo) e causariam vazamento.
+
+### 2. Análise Exploratória (EDA)
+
+Executada antes de qualquer transformação, gerando as seguintes figuras com **seaborn**:
+
+* `figures/01_target_distribuicao.png` – `countplot` + gráfico de pizza da distribuição do alvo (evidencia o forte desbalanceamento: 50,7% `hot_100_entry` vs. 4,1% `historic_number_one`).
+* `figures/02_valores_ausentes.png` – `barplot` da quantidade de valores ausentes por feature (14 features de áudio possuem 5.169 nulos).
+* `figures/03_correlacao_heatmap.png` – `heatmap` da matriz de correlação entre as features numéricas.
+* `figures/04_boxplots_top_features.png` – `boxplot` das 6 features com maior associação com o alvo, comparando as 4 classes.
+* `figures/05_pairplot_top_features.png` – `pairplot` (com KDE na diagonal) das 4 features mais relevantes por classe.
+
+### 3. Preparo dos Dados
+
+* **Features utilizadas (14):** `danceability`, `energy`, `key`, `loudness`, `mode`, `speechiness`, `acousticness`, `instrumentalness`, `liveness`, `valence`, `tempo`, `time_signature`, `spotify_track_duration_ms` e `spotify_track_explicit`.
+* **Codificação do alvo:** `LabelEncoder` (4 classes → 0..3).
+* **Divisão treino/teste:** `StratifiedShuffleSplit` 80/20 com `random_state=42` (26.002 treino / 6.501 teste), preservando a proporção das classes.
+* **Prevenção de vazamento via `Pipeline`:** a imputação (`SimpleImputer`, mediana) e a padronização (`StandardScaler`) ficam **dentro** do pipeline, sendo ajustadas apenas em cada dobra de treino. Assim, estatísticas do teste nunca contaminam o treino.
+* **Validação cruzada:** `StratifiedKFold(n_splits=5, shuffle=True, random_state=42)` sobre o conjunto de treino.
+
+### 4. Modelos Avaliados
+
+Todos avaliados no mesmo protocolo (mesmo pipeline, mesmas dobras e mesmas métricas):
+
+1. **Árvore de Decisão** – `DecisionTreeClassifier`
+2. **K-Vizinhos Mais Próximos** – `KNeighborsClassifier`
+3. **Máquina de Vetores de Suporte** – `SVC` (kernel RBF)
+4. **Floresta Aleatória** – `RandomForestClassifier`
+5. **AdaBoost** – `AdaBoostClassifier`
+
+### 5. Métricas Reportadas
+
+Acurácia, Precisão Macro, Revocação Macro, F1 Macro (média entre as 4 classes) e Matriz de Confusão.
+
+### 6. Resultados
+
+**Validação Cruzada (5-Fold, média ± desvio):**
+
+| Modelo | Acurácia | Precisão Macro | Revocação Macro | F1 Macro |
+|---|---|---|---|---|
+| Árvore de Decisão | 0,4272 ± 0,0049 | 0,2923 ± 0,0037 | 0,2919 ± 0,0035 | **0,2916 ± 0,0035** |
+| KNN | 0,3991 ± 0,0026 | 0,2741 ± 0,0065 | 0,2508 ± 0,0018 | 0,2464 ± 0,0026 |
+| SVM | 0,5224 ± 0,0010 | 0,3196 ± 0,0185 | 0,2693 ± 0,0014 | 0,2146 ± 0,0028 |
+| Random Forest | **0,5244 ± 0,0054** | **0,4970 ± 0,0902** | 0,2886 ± 0,0039 | 0,2600 ± 0,0050 |
+| AdaBoost | 0,5192 ± 0,0057 | 0,3075 ± 0,0153 | 0,2825 ± 0,0043 | 0,2475 ± 0,0070 |
+
+**Conjunto de Teste (holdout 20%):**
+
+| Modelo | Acurácia | Precisão Macro | Revocação Macro | F1 Macro |
+|---|---|---|---|---|
+| Árvore de Decisão | 0,4246 | 0,2925 | 0,2918 | **0,2918** |
+| KNN | 0,3975 | 0,2724 | 0,2498 | 0,2460 |
+| SVM | 0,5247 | 0,3565 | 0,2709 | 0,2163 |
+| Random Forest | **0,5287** | **0,4676** | **0,2965** | 0,2734 |
+| AdaBoost | 0,5130 | 0,3076 | 0,2774 | 0,2432 |
+
+**Figuras de avaliação:**
+
+* `figures/06_comparacao_modelos_cv.png` – `barplot` agrupado comparando as 4 métricas na validação cruzada.
+* `figures/07_comparacao_modelos_teste.png` – barras agrupadas no conjunto de teste.
+* `figures/cm_<modelo>.png` – `heatmap` da matriz de confusão de cada um dos 5 modelos.
+
+**Discussão:** os ensembles baseados em árvores (Random Forest e AdaBoost) e o SVM obtêm as maiores acurácias (~0,52), superando Árvore de Decisão e KNN. Entretanto, o desempenho **macro** é modesto para todos, reflexo do forte desbalanceamento: os modelos tendem a favorecer a classe majoritária `hot_100_entry`. A Árvore de Decisão apresenta o melhor F1 Macro no teste, por distribuir melhor os acertos entre as classes raras, enquanto o Random Forest atinge a melhor precisão macro. Em suma, as features de áudio isoladas têm poder preditivo limitado para distinguir os quatro níveis de sucesso na parada.
 
 ---
 
@@ -101,6 +169,19 @@ Trabalho-Final-IA/
 ├── .gitignore                               # Arquivos ignorados pelo Git
 ├── EC_IA_Trabalho_02_2026_FINAL (1).pdf     # Enunciado oficial
 │
+├── Aprendizado Supervisionado/              # Parte 1: Supervisionado e Ensembles
+│   ├── analise.py                           # EDA + preparo + 5 modelos + gráficos
+│   ├── billboard_hot_100_spotify_audio_features_enriched.csv  # Base de dados
+│   └── figures/                             # Gráficos gerados (seaborn)
+│       ├── 01_target_distribuicao.png
+│       ├── 02_valores_ausentes.png
+│       ├── 03_correlacao_heatmap.png
+│       ├── 04_boxplots_top_features.png
+│       ├── 05_pairplot_top_features.png
+│       ├── 06_comparacao_modelos_cv.png
+│       ├── 07_comparacao_modelos_teste.png
+│       └── cm_*.png                         # Matrizes de confusão dos 5 modelos
+│
 ├── Problema 33 - Seleção de Genes/          # Parte 2: Computação Natural
 │   ├── src/
 │   │   ├── __init__.py
@@ -114,8 +195,6 @@ Trabalho-Final-IA/
 │   └── results/
 │       ├── figures/                         # Curvas de convergência geradas
 │       └── tables/                          # Tabelas comparativas em CSV/Markdown
-│
-└── [Arquivos da Parte 1]/                   # Parte 1 (Supervisionado e Ensembles)
 ```
 
 ---
@@ -125,7 +204,13 @@ Trabalho-Final-IA/
 ### Pré-requisitos
 Instalar as dependências necessárias:
 ```bash
-pip install numpy scikit-learn matplotlib
+pip install numpy pandas scikit-learn matplotlib seaborn
+```
+
+### Executar a Parte 1 (Aprendizado Supervisionado)
+Roda a EDA, o preparo dos dados, a validação cruzada e a avaliação dos 5 modelos, salvando os gráficos em `Aprendizado Supervisionado/figures/`:
+```bash
+python "Aprendizado Supervisionado/analise.py"
 ```
 
 ### Executar os Testes do Problema 33
