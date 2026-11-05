@@ -146,7 +146,15 @@ Conforme autorizado pelo Apêndice A e B do edital (*"instâncias sintéticas pe
 * **Semente fixa da instância:** `seed=42`
 
 ### 4. Meta-heurísticas Implementadas (Todas "do zero")
-1. **Algoritmo Genético (AG):** População binária, seleção por torneio, cruzamento uniforme/dois pontos, mutação *bit-flip*, elitismo e substituição geracional.
+1. **Algoritmo Genético (AG) — (`src/genetic.py`):**
+   * **Codificação:** Vetores binários $x \in \{0, 1\}^D$ onde $D = 300$.
+   * **Inicialização:** População de $N_{\text{pop}} = 40$ indivíduos com probabilidade controlada de ativação inicial ($p_{\text{ones}} = 0.10$), induzindo parcimônia inicial e aplicando reparo caso algum indivíduo seja nulo.
+   * **Seleção:** Torneio determinístico com tamanho $k_t = 3$.
+   * **Recombinação (Crossover):** Cruzamento Uniforme (ou 2 Pontos configurável) com taxa $p_c = 0.80$.
+   * **Mutação:** *Bit-flip* independente por gene com taxa adaptada à dimensionalidade $p_m = 1/D \approx 0.0033$, seguido de garantia de viabilidade via operador de reparo.
+   * **Elitismo e Substituição:** Substituição geracional preservando diretamente os $k_{\text{elite}} = 2$ melhores indivíduos para a próxima geração.
+   * **Controle de Orçamento:** Interrupção estrita assim que o número de avaliações atinge `max_evaluations` (ex.: 1.000 a 1.500 chamadas).
+   * **Rastreamento:** Armazena histórico completo de convergência por geração (avaliações, melhor fitness, média populacional, F1-score e quantidade de genes selecionados) encapsulado na classe `GAResult`.
 2. **Inteligência de Enxame (Binary PSO):** Posições binárias, velocidades contínuas com inércia ($w$), termos cognitivo ($c_1$) e social ($c_2$), atualizadas via função sigmoide:
    $$S(v_{id}) = \frac{1}{1 + e^{-v_{id}}}$$
 3. **Sistema Imunológico Artificial (CLONALG):** População de anticorpos binários, cálculo de afinidade via função objetivo, seleção dos melhores, clonagem proporcional à afinidade, hipermutação inversamente proporcional à afinidade e inserção de novos anticorpos para diversidade.
@@ -191,7 +199,8 @@ Trabalho-Final-IA/
 │   │   ├── immune.py                        # CLONALG do zero
 │   │   └── experiment.py                    # Comparação das 10 sementes e métricas
 │   ├── tests/
-│   │   └── test_problem.py                  # Testes unitários do avaliador
+│   │   ├── test_problem.py                  # Testes unitários do avaliador
+│   │   └── test_genetic.py                  # Testes unitários do Algoritmo Genético
 │   └── results/
 │       ├── figures/                         # Curvas de convergência geradas
 │       └── tables/                          # Tabelas comparativas em CSV/Markdown
@@ -213,8 +222,15 @@ Roda a EDA, o preparo dos dados, a validação cruzada e a avaliação dos 5 mod
 python "Aprendizado Supervisionado/analise.py"
 ```
 
-### Executar os Testes do Problema 33
+### Executar a Demonstração do Algoritmo Genético (Problema 33)
+Executa o AG na instância oficial de 300 genes, comparando o resultado obtido contra os dois baselines de referência:
+```bash
+python -B "Problema 33 - Seleção de Genes/src/genetic.py"
+```
+
+### Executar os Testes Unitários do Problema 33
 Para rodar os testes unitários sem gerar pastas de cache `__pycache__`:
 ```bash
 python -B "Problema 33 - Seleção de Genes/tests/test_problem.py"
+python -B "Problema 33 - Seleção de Genes/tests/test_genetic.py"
 ```
