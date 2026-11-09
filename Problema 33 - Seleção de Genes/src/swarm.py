@@ -197,3 +197,149 @@ class BinaryPSO:
 
             self.particles.append(p)
 
+    def update_particle(self, particle: Particle) -> None:
+        """
+        Atualiza a velocidade e a posição de uma partícula segundo as equações do Binary PSO:
+        1. v_{id}(t+1) = w * v_{id}(t) + c_1 * r_1 * (p_{id} - x_{id}(t)) + c_2 * r_2 * (g_d - x_{id}(t))
+        2. Clamping: v_{id}(t+1) in [-V_max, V_max]
+        3. Probabilidade S(v_{id}(t+1))
+        4. x_{id}(t+1) = 1 se r_3 < S(v_{id}(t+1)), senão 0
+        5. Reparo de viabilidade caso todos os genes fiquem desligados.
+        """
+        d = self.problem.n_features
+        r1 = self.rng.rand(d)
+        r2 = self.rng.rand(d)
+
+        # 1. Atualização da velocidade com inércia, termo cognitivo e termo social
+        cognitive = self.c1 * r1 * (particle.pbest_position - particle.position)
+        social = self.c2 * r2 * (self.gbest_position - particle.position)
+        new_velocity = self.w * particle.velocity + cognitive + social
+
+        # 2. Clamping da velocidade dentro dos limites seguros [-v_max, v_max]
+        new_velocity = np.clip(new_velocity, -self.v_max, self.v_max)
+
+        # 3. Cálculo da probabilidade de ativação via sigmoide
+        probs = self.sigmoid(new_velocity)
+
+        # 4. Atualização da posição binária
+        r3 = self.rng.rand(d)
+        new_position = (r3 < probs).astype(np.int8)
+
+        # 5. Garantia de viabilidade: repara máscara se todos os bits forem zero
+        if np.sum(new_position) == 0:
+            new_position = self.problem.repair(new_position)
+
+        particle.velocity = new_velocity
+        particle.position = new_position
+
+    def run(self) -> PSOResult:
+        """
+        Executa o laço iterativo do Binary PSO até esgotar o orçamento de avaliações.
+
+        Retorna:
+            PSOResult contendo a melhor posição global, métricas e histórico de convergência.
+        """
+        start_time = time.time()
+
+        # Reinicia o contador da instância do problema para controle de orçamento
+        self.problem.reset_evaluation_count()
+
+        # 1. Inicialização do enxame e avaliação da iteração 0
+        self.initialize_swarm()
+
+        iteration = 0
+        history: List[Dict[str, Any]] = []
+
+        current_pbests = [p.pbest_fitness for p in self.particles]
+        history.append({
+            "iteration": iteration,
+            "evaluations": self.problem.evaluations_count,
+            "best_fitness": float(self.gbest_fitness),
+            "mean_fitness": float(np.mean(current_pbests)),
+            "best_f1_score": float(self.gbest_f1_score),
+            "best_num_selected": int(self.gbest_num_selected),
+        })
+
+        # 2. Ciclo de iterações do enxame
+        while self.problem.evaluations_count < self.max_evaluations:
+            iteration += 1
+
+            for particle in self.particles:
+                if self.problem.evaluations_count >= self.max_evaluations:
+                    break
+
+                # 2.1 Atualiza velocidade e posição binária
+                self.update_particle(particle)
+
+                # 2.2 Avalia a nova posição na função objetivo
+                eval_res = self.problem.evaluate(particle.position, auto_repair=True)
+                fit = eval_res["fitness"]
+
+                # 2.3 Atualiza o melhor pessoal (pbest)
+                if fit > particle.pbest_fitness:
+                    particle.pbest_fitness = fit
+                    particle.pbest_position = particle.position.copy()
+                    particle.pbest_f1_score = eval_res["f1_score"]
+                    particle.pbest_num_selected = eval_res["num_selected"]
+
+                # 2.4 Atualiza o melhor global do enxame (gbest)
+                if fit > self.gbest_fitness:
+                    self.gbest_fitness = fit
+                    self.gbest_position = particle.position.copy()
+                    self.gbest_f1_score = eval_res["f1_score"]
+                    self.gbest_num_selected = eval_res["num_selected"]
+
+            # Registro do histórico da iteração
+            current_pbests = [p.pbest_fitness for p in self.particles]
+            history.append({
+                "iteration": iteration,
+                "evaluations": self.problem.evaluations_count,
+                "best_fitness": float(self.gbest_fitness),
+                "mean_fitness": float(np.mean(current_pbests)),
+                "best_f1_score": float(self.gbest_f1_score),
+                "best_num_selected": int(self.gbest_num_selected),
+            })
+
+        execution_time = time.time() - start_time
+        is_valid, _ = self.problem.check_viability(self.gbest_position)
+
+        return PSOResult(
+            best_position=self.gbest_position,
+            best_fitness=self.gbest_fitness,
+            best_f1_score=self.gbest_f1_score,
+            best_num_selected=self.gbest_num_selected,
+            is_valid=is_valid,
+            total_evaluations=self.problem.evaluations_count,
+            total_iterations=iteration,
+            execution_time_sec=execution_time,
+            history=history,
+        )
+
+
+if __name__ == "__main__":
+    print("=" * 65)
+    print("DEMONSTRAÇÃO DO BINARY PSO (ENXAME) - PROBLEMA 33")
+    print("=" * 65)
+    prob = GeneSelectionProblem(n_samples=100, n_features=300, n_informative=15, n_redundant=10, seed=42)
+
+    # Baselines de referência
+    base_all = prob.evaluate_baseline_all_features()
+    base_rnd = prob.evaluate_baseline_random(seed=123)
+    print(f"[Baseline 1] Todos os 300 genes: Fitness={base_all['fitness']:.4f} | F1={base_all['f1_score']:.4f} | Genes={base_all['num_selected']}/{prob.n_features}")
+    print(f"[Baseline 2] Solução Aleatória:  Fitness={base_rnd['fitness']:.4f} | F1={base_rnd['f1_score']:.4f} | Genes={base_rnd['num_selected']}/{prob.n_features}")
+
+    print("\nExecutando Binary PSO (Partículas=30, MaxEvals=1000, Seed=42)...")
+    pso = BinaryPSO(problem=prob, n_particles=30, max_evaluations=1000, seed=42)
+    res = pso.run()
+
+    print("\n" + "=" * 65)
+    print("RESULTADOS OBTIDOS PELO BINARY PSO:")
+    print("=" * 65)
+    print(f"Melhor Fitness:       {res.best_fitness:.4f}")
+    print(f"F1-Score (CV):        {res.best_f1_score:.4f}")
+    print(f"Genes Selecionados:   {res.best_num_selected} de {prob.n_features} ({res.best_num_selected / prob.n_features * 100:.1f}%)")
+    print(f"Solução Viável:       {res.is_valid}")
+    print(f"Total de Avaliações:  {res.total_evaluations}")
+    print(f"Total de Iterações:   {res.total_iterations}")
+    print(f"Tempo de Execução:    {res.execution_time_sec:.2f}s")
+    print("=" * 65)
