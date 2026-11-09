@@ -155,8 +155,20 @@ Conforme autorizado pelo Apêndice A e B do edital (*"instâncias sintéticas pe
    * **Elitismo e Substituição:** Substituição geracional preservando diretamente os $k_{\text{elite}} = 2$ melhores indivíduos para a próxima geração.
    * **Controle de Orçamento:** Interrupção estrita assim que o número de avaliações atinge `max_evaluations` (ex.: 1.000 a 1.500 chamadas).
    * **Rastreamento:** Armazena histórico completo de convergência por geração (avaliações, melhor fitness, média populacional, F1-score e quantidade de genes selecionados) encapsulado na classe `GAResult`.
-2. **Inteligência de Enxame (Binary PSO):** Posições binárias, velocidades contínuas com inércia ($w$), termos cognitivo ($c_1$) e social ($c_2$), atualizadas via função sigmoide:
-   $$S(v_{id}) = \frac{1}{1 + e^{-v_{id}}}$$
+2. **Inteligência de Enxame — Binary PSO (`src/swarm.py`):**
+   * **Codificação:** Cada partícula $i$ possui posição binária $x_i \in \{0, 1\}^D$ e velocidade contínua $v_i \in [-V_{\max}, V_{\max}]^D$, onde $D = 300$.
+   * **Inicialização:** Enxame de $N_{\text{partículas}} = 30$ partículas com velocidades uniformes em $[-V_{\max}/2, V_{\max}/2]$ e posições binárias esparsas ($p_{\text{ones}} = 0.10$), reparadas caso nulas.
+   * **Equação de Velocidade:**
+     $$v_{id}(t+1) = w \cdot v_{id}(t) + c_1 \cdot r_1 \cdot (p_{id} - x_{id}(t)) + c_2 \cdot r_2 \cdot (g_d - x_{id}(t))$$
+     com inércia canônica $w = 0.729$, coeficiente cognitivo $c_1 = 1.49445$ e coeficiente social $c_2 = 1.49445$ (Clerc & Kennedy), onde $r_1, r_2 \sim \mathcal{U}(0, 1)$.
+   * **Clamping de Velocidade:** $v_{id} \in [-V_{\max}, V_{\max}]$ com $V_{\max} = 6.0$, prevenindo a saturação matemática da função de transferência sigmoide.
+   * **Função de Transferência Sigmoide:**
+     $$S(v_{id}(t+1)) = \frac{1}{1 + e^{-v_{id}(t+1)}}$$
+   * **Atualização de Posição Binária:** Amostragem estocástica com $x_{id}(t+1) = 1$ se $r_3 < S(v_{id}(t+1))$, senão $0$, para $r_3 \sim \mathcal{U}(0, 1)$.
+   * **Garantia de Viabilidade:** Integração com o operador `repair` determinístico caso uma partícula desligue todos os bits.
+   * **Memória e Elitismo do Enxame:** Atualização contínua do melhor histórico individual ($\mathbf{p}_{\text{best}}$) e do melhor global do enxame ($\mathbf{g}_{\text{best}}$).
+   * **Controle de Orçamento:** Interrupção estrita assim que o número de avaliações atinge `max_evaluations` (ex.: 1.000 avaliações).
+   * **Rastreamento:** Armazena histórico completo de convergência por iteração (avaliações, fitness do gbest, média de pbests, F1-score e número de genes selecionados) encapsulado na classe `PSOResult`.
 3. **Sistema Imunológico Artificial (CLONALG):** População de anticorpos binários, cálculo de afinidade via função objetivo, seleção dos melhores, clonagem proporcional à afinidade, hipermutação inversamente proporcional à afinidade e inserção de novos anticorpos para diversidade.
 
 ### 5. Protocolo Experimental e Comparação
@@ -200,7 +212,8 @@ Trabalho-Final-IA/
 │   │   └── experiment.py                    # Comparação das 10 sementes e métricas
 │   ├── tests/
 │   │   ├── test_problem.py                  # Testes unitários do avaliador
-│   │   └── test_genetic.py                  # Testes unitários do Algoritmo Genético
+│   │   ├── test_genetic.py                  # Testes unitários do Algoritmo Genético
+│   │   └── test_swarm.py                    # Testes unitários do Binary PSO
 │   └── results/
 │       ├── figures/                         # Curvas de convergência geradas
 │       └── tables/                          # Tabelas comparativas em CSV/Markdown
@@ -222,10 +235,14 @@ Roda a EDA, o preparo dos dados, a validação cruzada e a avaliação dos 5 mod
 python "Aprendizado Supervisionado/analise.py"
 ```
 
-### Executar a Demonstração do Algoritmo Genético (Problema 33)
-Executa o AG na instância oficial de 300 genes, comparando o resultado obtido contra os dois baselines de referência:
+### Executar as Demonstrações do Problema 33
+Executa cada algoritmo na instância oficial de 300 genes, comparando o resultado obtido contra os baselines de referência:
 ```bash
+# Algoritmo Genético (AG):
 python -B "Problema 33 - Seleção de Genes/src/genetic.py"
+
+# Binary PSO (Inteligência de Enxame):
+python -B "Problema 33 - Seleção de Genes/src/swarm.py"
 ```
 
 ### Executar os Testes Unitários do Problema 33
@@ -233,4 +250,5 @@ Para rodar os testes unitários sem gerar pastas de cache `__pycache__`:
 ```bash
 python -B "Problema 33 - Seleção de Genes/tests/test_problem.py"
 python -B "Problema 33 - Seleção de Genes/tests/test_genetic.py"
+python -B "Problema 33 - Seleção de Genes/tests/test_swarm.py"
 ```
