@@ -17,9 +17,13 @@ from src.problem import GeneSelectionProblem
 
 
 def test_problem_initialization():
-    prob = GeneSelectionProblem(n_samples=50, n_features=100, n_informative=10, seed=42)
+    prob = GeneSelectionProblem(n_samples=50, n_features=100, n_informative=10, seed=42, test_size=0.2)
     assert prob.X.shape == (50, 100)
     assert len(prob.y) == 50
+    assert prob.X_dev.shape == (40, 100)
+    assert prob.X_test.shape == (10, 100)
+    assert len(prob.y_dev) == 40
+    assert len(prob.y_test) == 10
     assert prob.evaluations_count == 0
     print("[OK] test_problem_initialization")
 
@@ -87,11 +91,30 @@ def test_baselines():
     print(f"[OK] Baseline Random:       Fitness={res_rand['fitness']:.4f}, F1={res_rand['f1_score']:.4f}, Genes={res_rand['num_selected']}")
 
 
+def test_holdout_evaluation():
+    prob = GeneSelectionProblem(n_samples=100, n_features=50, n_informative=5, seed=42, test_size=0.2)
+    sol = np.zeros(50, dtype=np.int8)
+    sol[:5] = 1
+
+    count_before = prob.evaluations_count
+    res_test = prob.evaluate_on_test(sol)
+    assert prob.evaluations_count == count_before  # Não consome orçamento de busca
+    assert res_test["is_valid"] is True
+    assert res_test["num_selected"] == 5
+    assert 0.0 <= res_test["test_f1_score"] <= 1.0
+    assert 0.0 <= res_test["test_accuracy"] <= 1.0
+    print(
+        f"[OK] test_holdout_evaluation: TestF1={res_test['test_f1_score']:.4f}, "
+        f"TestAcc={res_test['test_accuracy']:.4f}, Genes={res_test['num_selected']}"
+    )
+
+
 if __name__ == "__main__":
     test_problem_initialization()
     test_decode()
     test_viability_and_repair()
     test_evaluation_numerical()
     test_baselines()
+    test_holdout_evaluation()
     print("\nTodos os testes unitarios do problem.py passaram com sucesso!")
     sys.exit(0)

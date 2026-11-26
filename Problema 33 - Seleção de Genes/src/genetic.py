@@ -307,6 +307,8 @@ if __name__ == "__main__":
     print("=" * 65)
     print(f"Melhor Fitness:       {res.best_fitness:.4f}")
     print(f"F1-Score (CV):        {res.best_f1_score:.4f}")
+    test_res = prob.evaluate_on_test(res.best_chromosome)
+    print(f"F1-Score (Teste Final): {test_res['test_f1_score']:.4f} | Acurácia (Teste): {test_res['test_accuracy']:.4f}")
     print(f"Genes Selecionados:   {res.best_num_selected} de {prob.n_features} ({res.best_num_selected / prob.n_features * 100:.1f}%)")
     print(f"Solução Viável:       {res.is_valid}")
     print(f"Total de Avaliações:  {res.total_evaluations}")

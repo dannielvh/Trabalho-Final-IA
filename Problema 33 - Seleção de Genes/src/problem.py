@@ -17,8 +17,10 @@ Formulação Matemática:
 
 from typing import Any, Dict, Tuple, Union
 import numpy as np
+from sklearn.base import clone
 from sklearn.datasets import make_classification
-from sklearn.model_selection import StratifiedKFold, cross_val_score
+from sklearn.metrics import accuracy_score, f1_score
+from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
 from sklearn.neighbors import KNeighborsClassifier
 
 
@@ -40,6 +42,7 @@ class GeneSelectionProblem:
         alpha: float = 0.05,
         seed: int = 42,
         cv_folds: int = 5,
+        test_size: float = 0.2,
     ):
         """
         Inicializa a instância sintética controlada do problema.
@@ -52,6 +55,7 @@ class GeneSelectionProblem:
             alpha: Peso da penalidade de dimensionalidade na função objetivo.
             seed: Semente para reprodutibilidade estrita da geração dos dados.
             cv_folds: Número de dobras para validação cruzada estratificada.
+            test_size: Proporção de amostras reservadas para o conjunto de teste final (holdout).
         """
         self.n_samples = n_samples
         self.n_features = n_features
@@ -66,6 +70,7 @@ class GeneSelectionProblem:
         self.alpha = alpha
         self.seed = seed
         self.cv_folds = cv_folds
+        self.test_size = test_size
 
         # Contador de avaliações da função objetivo (para controle de orçamento)
         self.evaluations_count = 0
@@ -83,7 +88,16 @@ class GeneSelectionProblem:
             shuffle=False,
         )
 
-        # Configuração da validação cruzada fixa para evitar ruído estocástico na avaliação
+        # Separação prévia do conjunto de teste final (holdout), que NÃO participa da seleção
+        self.X_dev, self.X_test, self.y_dev, self.y_test = train_test_split(
+            self.X,
+            self.y,
+            test_size=self.test_size,
+            stratify=self.y,
+            random_state=self.seed,
+        )
+
+        # Configuração da validação cruzada fixa sobre o conjunto de desenvolvimento
         self.cv = StratifiedKFold(n_splits=self.cv_folds, shuffle=True, random_state=self.seed)
         self.estimator = KNeighborsClassifier(n_neighbors=3)
 
@@ -175,16 +189,16 @@ class GeneSelectionProblem:
                     "violations": violations,
                 }
 
-        # Extração das colunas dos genes selecionados
+        # Extração das colunas dos genes selecionados (apenas no conjunto de desenvolvimento)
         selected_indices = np.where(mask == 1)[0]
         num_selected = len(selected_indices)
-        X_selected = self.X[:, selected_indices]
+        X_selected = self.X_dev[:, selected_indices]
 
-        # Avaliação com validação cruzada estratificada (F1 macro)
+        # Avaliação com validação cruzada estratificada (F1 macro) sobre desenvolvimento
         scores = cross_val_score(
             self.estimator,
             X_selected,
-            self.y,
+            self.y_dev,
             cv=self.cv,
             scoring="f1_macro",
         )
@@ -199,6 +213,53 @@ class GeneSelectionProblem:
         return {
             "fitness": float(fitness),
             "f1_score": float(f1_macro),
+            "num_selected": int(num_selected),
+            "penalty": float(penalty),
+            "is_valid": True,
+            "violations": violations,
+        }
+
+    def evaluate_on_test(self, candidate: Any, auto_repair: bool = True) -> Dict[str, Any]:
+        """
+        Avaliação final da máscara escolhida no conjunto de teste reservado (holdout).
+        Treina o classificador no conjunto de desenvolvimento completo (apenas com os genes
+        selecionados) e avalia em X_test/y_test, sem incrementar evaluations_count.
+        """
+        mask = self.decode(candidate)
+        is_valid, violations = self.check_viability(mask)
+
+        if not is_valid:
+            if auto_repair:
+                mask = self.repair(mask)
+                is_valid = True
+                violations = {}
+            else:
+                return {
+                    "test_fitness": 0.0,
+                    "test_f1_score": 0.0,
+                    "test_accuracy": 0.0,
+                    "num_selected": 0,
+                    "penalty": 1.0,
+                    "is_valid": False,
+                    "violations": violations,
+                }
+
+        selected_indices = np.where(mask == 1)[0]
+        num_selected = len(selected_indices)
+
+        clf = clone(self.estimator)
+        clf.fit(self.X_dev[:, selected_indices], self.y_dev)
+        y_pred = clf.predict(self.X_test[:, selected_indices])
+
+        test_f1 = float(f1_score(self.y_test, y_pred, average="macro"))
+        test_acc = float(accuracy_score(self.y_test, y_pred))
+        penalty = self.alpha * (num_selected / self.n_features)
+        test_fitness = test_f1 - penalty
+
+        return {
+            "test_fitness": float(test_fitness),
+            "test_f1_score": test_f1,
+            "test_accuracy": test_acc,
             "num_selected": int(num_selected),
             "penalty": float(penalty),
             "is_valid": True,
