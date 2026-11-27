@@ -172,7 +172,13 @@ Conforme autorizado pelo Apêndice A e B do edital (*"instâncias sintéticas pe
    * **Memória e Elitismo do Enxame:** Atualização contínua do melhor histórico individual ($\mathbf{p}_{\text{best}}$) e do melhor global do enxame ($\mathbf{g}_{\text{best}}$).
    * **Controle de Orçamento:** Interrupção estrita assim que o número de avaliações atinge `max_evaluations` (ex.: 1.000 avaliações).
    * **Rastreamento:** Armazena histórico completo de convergência por iteração (avaliações, fitness do gbest, média de pbests, F1-score e número de genes selecionados) encapsulado na classe `PSOResult`.
-3. **Sistema Imunológico Artificial (CLONALG):** População de anticorpos binários, cálculo de afinidade via função objetivo, seleção dos melhores, clonagem proporcional à afinidade, hipermutação inversamente proporcional à afinidade e inserção de novos anticorpos para diversidade.
+3. **Sistema Imunológico Artificial — CLONALG (`src/immune.py`):**
+   * **Codificação:** Repertório de $N = 20$ anticorpos binários $x \in \{0, 1\}^D$ ($D = 300$) com inicialização esparsa ($p_{\text{ones}} = 0.10$) e reparo automático.
+   * **Afinidade:** Calculada diretamente pela função objetivo unificada $f(x)$.
+   * **Seleção e Clonagem Proporcional:** Seleção dos $n = 10$ melhores anticorpos e geração de clones proporcional ao ranking $i$: $N_c(i) = \max\left(1, \text{round}\left(\frac{\beta \cdot N}{i}\right)\right)$ com $\beta = 0.4$.
+   * **Hipermutação Somática:** Mutação *bit-flip* com taxa inversamente proporcional à afinidade normalizada ($p_{\text{mut}} = p_{\min} + (p_{\max} - p_{\min}) \cdot e^{-\rho \cdot \text{aff}_{\text{norm}}}$, com $p_{\min} = 1/D$, $p_{\max} = 0.05$, $\rho = 2.0$), preservando viabilidade via `repair()`.
+   * **Edição de Receptor (Diversidade):** Substituição dos $d = 2$ piores anticorpos por novos indivíduos aleatórios viáveis a cada geração.
+   * **Controle de Orçamento e Rastreamento:** Respeito estrito a `max_evaluations` e retorno estruturado via `CLONALGResult`.
 
 ### 5. Protocolo Experimental e Comparação
 * **Orçamento Comum de Avaliações:** Cada método possui um teto rigoroso de avaliações da função objetivo (ex.: 1.500 avaliações de fitness por execução).
@@ -216,7 +222,8 @@ Trabalho-Final-IA/
 │   ├── tests/
 │   │   ├── test_problem.py                  # Testes unitários do avaliador
 │   │   ├── test_genetic.py                  # Testes unitários do Algoritmo Genético
-│   │   └── test_swarm.py                    # Testes unitários do Binary PSO
+│   │   ├── test_swarm.py                    # Testes unitários do Binary PSO
+│   │   └── test_immune.py                   # Testes unitários do CLONALG
 │   └── results/
 │       ├── figures/                         # Curvas de convergência geradas
 │       └── tables/                          # Tabelas comparativas em CSV/Markdown
@@ -246,6 +253,9 @@ python -B "Problema 33 - Seleção de Genes/src/genetic.py"
 
 # Binary PSO (Inteligência de Enxame):
 python -B "Problema 33 - Seleção de Genes/src/swarm.py"
+
+# CLONALG (Sistema Imunológico Artificial):
+python -B "Problema 33 - Seleção de Genes/src/immune.py"
 ```
 
 ### Executar os Testes Unitários do Problema 33
@@ -254,4 +264,5 @@ Para rodar os testes unitários sem gerar pastas de cache `__pycache__`:
 python -B "Problema 33 - Seleção de Genes/tests/test_problem.py"
 python -B "Problema 33 - Seleção de Genes/tests/test_genetic.py"
 python -B "Problema 33 - Seleção de Genes/tests/test_swarm.py"
+python -B "Problema 33 - Seleção de Genes/tests/test_immune.py"
 ```
