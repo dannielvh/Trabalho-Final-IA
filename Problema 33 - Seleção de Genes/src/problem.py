@@ -22,6 +22,8 @@ from sklearn.datasets import make_classification
 from sklearn.metrics import accuracy_score, f1_score
 from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
 from sklearn.neighbors import KNeighborsClassifier
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
 
 
 class GeneSelectionProblem:
@@ -98,8 +100,13 @@ class GeneSelectionProblem:
         )
 
         # Configuração da validação cruzada fixa sobre o conjunto de desenvolvimento
+        # O pré-processamento (StandardScaler) fica dentro do Pipeline para ser ajustado
+        # estritamente em cada dobra de treino da CV, evitando vazamento de dados (data leakage)
         self.cv = StratifiedKFold(n_splits=self.cv_folds, shuffle=True, random_state=self.seed)
-        self.estimator = KNeighborsClassifier(n_neighbors=3)
+        self.estimator = Pipeline([
+            ("scaler", StandardScaler()),
+            ("knn", KNeighborsClassifier(n_neighbors=3)),
+        ])
 
     def reset_evaluation_count(self) -> None:
         """Reinicia o contador de avaliações."""

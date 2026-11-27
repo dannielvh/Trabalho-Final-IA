@@ -109,6 +109,18 @@ def test_holdout_evaluation():
     )
 
 
+def test_preprocessing_pipeline():
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.neighbors import KNeighborsClassifier
+
+    prob = GeneSelectionProblem(n_samples=60, n_features=30, n_informative=5, seed=42)
+    assert isinstance(prob.estimator, Pipeline)
+    assert isinstance(prob.estimator.named_steps["scaler"], StandardScaler)
+    assert isinstance(prob.estimator.named_steps["knn"], KNeighborsClassifier)
+    print("[OK] test_preprocessing_pipeline")
+
+
 if __name__ == "__main__":
     test_problem_initialization()
     test_decode()
@@ -116,5 +128,6 @@ if __name__ == "__main__":
     test_evaluation_numerical()
     test_baselines()
     test_holdout_evaluation()
+    test_preprocessing_pipeline()
     print("\nTodos os testes unitarios do problem.py passaram com sucesso!")
     sys.exit(0)

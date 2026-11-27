@@ -132,12 +132,12 @@ Acurácia, Precisão Macro, Revocação Macro, F1 Macro (média entre as 4 class
 * **Função Objetivo (Avaliador Unificado):**
   $$\text{Maximizar: } f(x) = \text{F1}_{\text{macro}}(\text{CV}) - \alpha \cdot \left(\frac{\sum_{i=1}^D x_i}{D}\right)$$
   onde:
-  * $\text{F1}_{\text{macro}}(\text{CV})$: F1-Score médio obtido por validação cruzada estratificada de 5 dobras (*5-Fold Stratified CV*) sobre o **conjunto de desenvolvimento** (80% das amostras), utilizando um classificador base (KNN com $k=3$).
+  * $\text{F1}_{\text{macro}}(\text{CV})$: F1-Score médio obtido por validação cruzada estratificada de 5 dobras (*5-Fold Stratified CV*) sobre o **conjunto de desenvolvimento** (80% das amostras), utilizando um `Pipeline` (`StandardScaler` + `KNeighborsClassifier` com $k=3$).
   * $\frac{\sum x_i}{D}$: taxa de genes selecionados em relação ao total.
   * $\alpha = 0.05$: coeficiente de penalidade de dimensionalidade (induz parcimônia).
 
-* **Separação Desenvolvimento / Teste Final (Holdout):**
-  Antes de qualquer etapa de seleção de genes, a instância é dividida de forma estratificada (`test_size=0.20`, `random_state=42`) em **conjunto de desenvolvimento** (80 amostras, usado na validação cruzada da função objetivo) e **conjunto de teste final reservado** (20 amostras). O teste final nunca participa da busca; após a otimização, a melhor máscara de cada método é avaliada via `evaluate_on_test()` treinando o classificador no desenvolvimento e medindo F1-Macro e acurácia no teste reservado.
+* **Separação Desenvolvimento / Teste Final (Holdout) e Prevenção de Vazamento (*Data Leakage*):**
+  Antes de qualquer etapa de seleção de genes, a instância é dividida de forma estratificada (`test_size=0.20`, `random_state=42`) em **conjunto de desenvolvimento** (80 amostras, usado na validação cruzada da função objetivo) e **conjunto de teste final reservado** (20 amostras). O pré-processamento (`StandardScaler`) é encapsulado dentro do `Pipeline` para que média e desvio-padrão sejam ajustados estritamente em cada dobra de treino durante a CV (e apenas no conjunto de desenvolvimento ao avaliar no teste final via `evaluate_on_test()`).
 
 ### 3. Instância do Problema (Gerador Sintético Controlado)
 Conforme autorizado pelo Apêndice A e B do edital (*"instâncias sintéticas pequenas / gerador ou dados reprodutíveis"*), a instância é sintetizada diretamente em código com características reais de microarrays de bioinformática ($N \ll D$):
