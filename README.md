@@ -223,7 +223,8 @@ Trabalho-Final-IA/
 │   │   ├── test_problem.py                  # Testes unitários do avaliador
 │   │   ├── test_genetic.py                  # Testes unitários do Algoritmo Genético
 │   │   ├── test_swarm.py                    # Testes unitários do Binary PSO
-│   │   └── test_immune.py                   # Testes unitários do CLONALG
+│   │   ├── test_immune.py                   # Testes unitários do CLONALG
+│   │   └── test_experiment.py               # Teste de integração do módulo experimental
 │   └── results/
 │       ├── figures/                         # Curvas de convergência geradas
 │       └── tables/                          # Tabelas comparativas em CSV/Markdown
@@ -258,6 +259,12 @@ python -B "Problema 33 - Seleção de Genes/src/swarm.py"
 python -B "Problema 33 - Seleção de Genes/src/immune.py"
 ```
 
+### Executar o Protocolo Experimental Completo (10 Sementes)
+Roda AG, Binary PSO e CLONALG com 10 sementes registradas (`101..110`) e orçamento comum de 1.000 avaliações, salvando tabelas (`.csv`/`.md`) e gráficos (`.png`) em `Problema 33 - Seleção de Genes/results/`:
+```bash
+python -B "Problema 33 - Seleção de Genes/src/experiment.py" --max-evals 1000 --n-seeds 10
+```
+
 ### Executar os Testes Unitários do Problema 33
 Para rodar os testes unitários sem gerar pastas de cache `__pycache__`:
 ```bash
@@ -265,4 +272,5 @@ python -B "Problema 33 - Seleção de Genes/tests/test_problem.py"
 python -B "Problema 33 - Seleção de Genes/tests/test_genetic.py"
 python -B "Problema 33 - Seleção de Genes/tests/test_swarm.py"
 python -B "Problema 33 - Seleção de Genes/tests/test_immune.py"
+python -B "Problema 33 - Seleção de Genes/tests/test_experiment.py"
 ```
