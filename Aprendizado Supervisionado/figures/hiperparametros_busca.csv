@@ -1,0 +1,45 @@
+modelo,configuracao,cv_acc_mean,cv_f1_mean
+Árvore de Decisão,"criterion=gini, max_depth=3",0.6610580532579811,0.590992311547308
+Árvore de Decisão,"criterion=gini, max_depth=5",0.7606615285307438,0.7531000084871098
+Árvore de Decisão,"criterion=gini, max_depth=8",0.7601597303780118,0.7509394266588987
+Árvore de Decisão,"criterion=gini, max_depth=10",0.7720581116797927,0.7629118830323123
+Árvore de Decisão,"criterion=gini, max_depth=15",0.74455554761985,0.7324397106985521
+Árvore de Decisão,"criterion=gini, max_depth=None",0.7428176532265751,0.7302669394234279
+Árvore de Decisão,"criterion=entropy, max_depth=3",0.7056573205772245,0.6841608325592622
+Árvore de Decisão,"criterion=entropy, max_depth=5",0.7329154377612713,0.7197602330549794
+Árvore de Decisão,"criterion=entropy, max_depth=8",0.7658586365384259,0.7553802940815932
+Árvore de Decisão,"criterion=entropy, max_depth=10",0.7651160630420971,0.7550108398965087
+Árvore de Decisão,"criterion=entropy, max_depth=15",0.7527309281935047,0.740518066169847
+Árvore de Decisão,"criterion=entropy, max_depth=None",0.7544623692446638,0.7424633935089051
+KNN (Com Scaler),"k=3, weights=uniform",0.7393565985183388,0.7295236222969965
+KNN (Com Scaler),"k=5, weights=uniform",0.7574480061859534,0.7487073377456447
+KNN (Com Scaler),"k=7, weights=uniform",0.764384221014554,0.7554601982128677
+KNN (Com Scaler),"k=11, weights=uniform",0.7708306105085405,0.7615264709971294
+KNN (Com Scaler),"k=15, weights=uniform",0.7772674741115112,0.768595747571385
+KNN (Com Scaler),"k=21, weights=uniform",0.7799917822826403,0.7719403046440699
+KNN (SEM Scaler),"k=5, weights=uniform (raw features)",0.3188890731758612,0.30659338269601416
+KNN (SEM Scaler),"k=11, weights=uniform (raw features)",0.3535759910222207,0.3390658548435876
+SVM,"kernel=rbf, C=0.5",0.8255783827850071,0.8164070337994513
+SVM,"kernel=rbf, C=1.0",0.826816310986214,0.8180838220777783
+SVM,"kernel=rbf, C=3.4",0.8290464936242442,0.8203152264411993
+SVM,"kernel=linear, C=0.5",0.8188893890311479,0.8088590823349662
+SVM,"kernel=linear, C=1.0",0.8181443564301638,0.8079902455267005
+SVM,"kernel=linear, C=3.4",0.8206217532930615,0.8106900900945829
+Random Forest,"n_estimators=50, max_depth=10",0.8379669075599804,0.830054647118075
+Random Forest,"n_estimators=50, max_depth=25",0.8392097486428194,0.8311932305349867
+Random Forest,"n_estimators=50, max_depth=None",0.8397057175530387,0.8314905475110452
+Random Forest,"n_estimators=100, max_depth=10",0.8419340545306572,0.8338610229268774
+Random Forest,"n_estimators=100, max_depth=25",0.8461502629088077,0.8385581222735136
+Random Forest,"n_estimators=100, max_depth=None",0.846644391486295,0.8389207551474822
+Random Forest,"n_estimators=200, max_depth=10",0.8421837278601808,0.833960709263098
+Random Forest,"n_estimators=200, max_depth=25",0.8478820167708655,0.8400151381780722
+Random Forest,"n_estimators=200, max_depth=None",0.847633877813049,0.839722172724316
+AdaBoost,"n_estimators=50, lr=0.3",0.7393461524609571,0.7124772151935748
+AdaBoost,"n_estimators=50, lr=0.5",0.7557039628893936,0.7364754202793017
+AdaBoost,"n_estimators=50, lr=1.0",0.7292022452911762,0.7126105755332822
+AdaBoost,"n_estimators=100, lr=0.3",0.7519858796094817,0.7311540875069127
+AdaBoost,"n_estimators=100, lr=0.5",0.7700714557512924,0.752708972178635
+AdaBoost,"n_estimators=100, lr=1.0",0.7462836017890165,0.7290516784978666
+AdaBoost,"n_estimators=150, lr=0.3",0.7485134678106625,0.72788023077649
+AdaBoost,"n_estimators=150, lr=0.5",0.7599085127825189,0.7427243676561047
+AdaBoost,"n_estimators=150, lr=1.0",0.7309226413015539,0.7088241618022652

@@ -24,86 +24,111 @@ Este projeto divide-se em duas investigações computacionais complementares:
 
 ## Parte 1 – Aprendizado Supervisionado e Ensembles
 
-A implementação está em `Aprendizado Supervisionado/analise.py`. O script executa, em sequência, as etapas descritas abaixo e salva todas as figuras em `Aprendizado Supervisionado/figures/`.
+A implementação completa está em `Aprendizado Supervisionado/analise.py`. O script executa de forma reprodutível todas as etapas de exploração, pré-processamento, validação cruzada, avaliação em teste reservado e exportação de resultados, salvando os gráficos e tabelas em `Aprendizado Supervisionado/figures/`.
 
 ### 1. Base de Dados
 
-* **Nome:** *Billboard Hot 100 – Spotify Audio Features (enriched)*
-* **Arquivo:** `Aprendizado Supervisionado/billboard_hot_100_spotify_audio_features_enriched.csv`
-* **Instâncias:** 32.503 músicas (32.366 `song_id` únicos)
-* **Atributos:** 33 colunas (metadados textuais, features de áudio do Spotify e rótulos derivados da parada)
-* **Classe alvo:** `chart_success_tier` – problema de **classificação multiclasse** com 4 níveis de sucesso na parada:
-
-  | Classe | Significado | Instâncias |
-  |---|---|---|
-  | `hot_100_entry` | Entrou no Hot 100 | 16.466 |
-  | `top_forty_hit` | Alcançou o Top 40 | 9.601 |
-  | `top_ten_smash` | Alcançou o Top 10 | 5.108 |
-  | `historic_number_one` | Chegou ao 1º lugar | 1.328 |
-
-* **Observação sobre vazamento de dados (*data leakage*):** as colunas `peak_position`, `weeks_on_chart`, `evidence_span`, `cot_rationale`, `confidence_score`, `hit_longevity_profile`, `acoustic_mood_cluster` e `musical_era` foram **descartadas** dos preditores, pois derivam direta ou indiretamente da própria posição na parada (o alvo) e causariam vazamento.
+* **Nome:** *Spotify Tracks Dataset (114k Tracks)*
+* **Origem:** Kaggle (`maharshipandya/spotify-tracks-dataset`)
+* **Licença:** CC0: Public Domain
+* **Domínio:** Classificação de Áudio Musical e Mineração de Dados Acústicos
+* **Arquivo:** `Aprendizado Supervisionado/dataset.csv`
+* **Instâncias Originais:** 114.000 faixas (1.000 por gênero em 114 gêneros)
+* **Gêneros Selecionados (6 classes contrastantes):**
+  * `classical`: Música clássica / orquestral com elevada acústica e baixo loudness.
+  * `hip-hop`: Batidas rítmicas e percussivas, vocal falado (*speechiness*) e alta dançabilidade.
+  * `heavy-metal`: Guitarras elétricas distorcidas, altíssima energia e loudness elevado.
+  * `country`: Instrumentação acústica e melódica tradicional com vocais orgânicos.
+  * `techno`: Música eletrônica sintética, tempo marcado e alta dançabilidade.
+  * `sleep`: Paisagens sonoras relaxantes e ruído ambiente de baixíssima energia.
+* **Limpeza e Filtragem:**
+  * Remoção de registros com metadados ausentes (`artists`, `track_name`).
+  * Remoção de faixas com rótulo ambíguo (mesmo `track_id` associado a múltiplos gêneros).
+  * Remoção de duplicatas de `track_id` e duplicatas de pares `(artists, track_name)`.
+  * **Total limpo resultante:** 5.045 faixas musicais.
+* **Prevenção de Vazamento de Artista (*Artist Leakage*):**
+  * As faixas são agrupadas por artista (`artists`). Utiliza-se `StratifiedGroupKFold`: músicas do mesmo artista **nunca** aparecem simultaneamente no treino e no teste (interseção zero), forçando o classificador a aprender características reais dos gêneros em vez da equalização ou timbre específico de um artista.
+* **Descarte de `popularity`:**
+  * O atributo de popularidade reflete métricas de audiência recentes da plataforma Spotify, não constituindo propriedade acústica da faixa, sendo descartado para evitar viés de popularidade e vazamento temporal.
 
 ### 2. Análise Exploratória (EDA)
 
-Executada antes de qualquer transformação, gerando as seguintes figuras com **seaborn**:
+Executada previamente à modelagem, gerando figuras em `Aprendizado Supervisionado/figures/`:
+* `figures/01_target_distribuicao.png`: Gráfico de barras com a distribuição das 6 classes (heavy-metal: 19,5%, techno: 18,9%, sleep: 18,8%, classical: 16,2%, hip-hop: 14,5%, country: 12,0%).
+* `figures/02_correlacao_heatmap.png`: Matriz de correlação de Pearson entre as 10 variáveis contínuas (destacando correlação positiva entre `energy` e `loudness` de +0,81 e correlação negativa entre `energy` e `acousticness` de -0,79).
+* `figures/03_boxplot_caracteristicas_sonoras.png`: Boxplots das 6 principais características sonoras por gênero.
+* `figures/04_distribuicoes_densidade_kde.png`: Curvas de densidade de probabilidade (KDE) evidenciando a discriminação entre classes polares (ex.: `sleep`/`classical` vs `heavy-metal`/`techno`).
 
-* `figures/01_target_distribuicao.png` – `countplot` + gráfico de pizza da distribuição do alvo (evidencia o forte desbalanceamento: 50,7% `hot_100_entry` vs. 4,1% `historic_number_one`).
-* `figures/02_valores_ausentes.png` – `barplot` da quantidade de valores ausentes por feature (14 features de áudio possuem 5.169 nulos).
-* `figures/03_correlacao_heatmap.png` – `heatmap` da matriz de correlação entre as features numéricas.
-* `figures/04_boxplots_top_features.png` – `boxplot` das 6 features com maior associação com o alvo, comparando as 4 classes.
-* `figures/05_pairplot_top_features.png` – `pairplot` (com KDE na diagonal) das 4 features mais relevantes por classe.
+### 3. Preparo dos Dados e Protocolo de Validação
 
-### 3. Preparo dos Dados
+* **Atributos Utilizados (14 features):**
+  * *Numéricos contínuos (10):* `danceability`, `energy`, `loudness`, `speechiness`, `acousticness`, `instrumentalness`, `liveness`, `valence`, `tempo`, `duration_ms`.
+  * *Categóricos nominais/ordinais (2):* `key` (tom musical, 0..11) e `time_signature` (compasso, 3..7).
+  * *Binários (2):* `mode` (escala maior/menor) e `explicit` (conteúdo explícito).
+* **Pipeline e ColumnTransformer (Zero Data Leakage):**
+  * `StandardScaler` aplicado aos atributos numéricos.
+  * `OneHotEncoder(handle_unknown='ignore')` aplicado a `key` e `time_signature`.
+  * `passthrough` para variáveis binárias já normalizadas.
+  * Todo o pré-processamento é encapsulado em `Pipeline` e ajustado **exclusivamente** dentro das dobras de treino do `StratifiedGroupKFold`.
+* **Particionamento:**
+  * **Divisão Holdout:** 80% treino (4.036 faixas, 1.762 artistas) / 20% teste reservado (1.009 faixas, 440 artistas), agrupada por artista e estratificada por classe com semente fixa (`random_state=42`).
+  * **Validação Cruzada Interna:** 5-Fold Stratified Group K-Fold sobre o conjunto de treino.
 
-* **Features utilizadas (14):** `danceability`, `energy`, `key`, `loudness`, `mode`, `speechiness`, `acousticness`, `instrumentalness`, `liveness`, `valence`, `tempo`, `time_signature`, `spotify_track_duration_ms` e `spotify_track_explicit`.
-* **Codificação do alvo:** `LabelEncoder` (4 classes → 0..3).
-* **Divisão treino/teste:** `StratifiedShuffleSplit` 80/20 com `random_state=42` (26.002 treino / 6.501 teste), preservando a proporção das classes.
-* **Prevenção de vazamento via `Pipeline`:** a imputação (`SimpleImputer`, mediana) e a padronização (`StandardScaler`) ficam **dentro** do pipeline, sendo ajustadas apenas em cada dobra de treino. Assim, estatísticas do teste nunca contaminam o treino.
-* **Validação cruzada:** `StratifiedKFold(n_splits=5, shuffle=True, random_state=42)` sobre o conjunto de treino.
+### 4. Modelos Obrigatórios e Investigação de Hiperparâmetros
 
-### 4. Modelos Avaliados
+1. **Árvore de Decisão (`DecisionTreeClassifier`):**
+   * Avaliação de profundidades máximas (`max_depth`: 3, 5, 8, 10, 15, None) e critérios de divisão (`gini` vs `entropy`).
+   * Configuração ótima: `criterion='entropy', max_depth=10`.
+2. **KNN (`KNeighborsClassifier`):**
+   * Investigação de valores de $k \in \{3, 5, 7, 11, 15, 21\}$ e influência do escalonamento de features.
+   * *Demonstração empírica da sensibilidade ao escalonamento:* sem `StandardScaler`, a acurácia do KNN cai de **75,7% para 31,9%**, pois atributos com escalas altas como `duration_ms` distorcem a métrica de distância euclidiana.
+   * Configuração ótima: $k=11$, ponderação por distância (`weights='distance'`).
+3. **SVM (`SVC`):**
+   * Investigação de kernel (RBF vs Linear) e regularização $C \in \{0.5, 1.0, 3.4\}$.
+   * Configuração ótima: `kernel='rbf', C=3.4`.
+4. **Random Forest (`RandomForestClassifier`):**
+   * Investigação de número de árvores ($n\_estimators \in \{50, 100, 200\}$) e profundidade máxima (`max_depth`: 10, 25, None).
+   * Redução de variância por *bagging* (amostragem bootstrap e seleção aleatória de $\sqrt{D}$ features por nó).
+   * Configuração ótima: `n_estimators=100, max_depth=25`.
+5. **AdaBoost (`AdaBoostClassifier`):**
+   * Investigação de número de estimadores fracos ($n\_estimators \in \{50, 100, 150\}$) e taxa de aprendizado ($learning\_rate \in \{0.3, 0.5, 1.0\}$).
+   * Treinamento sequencial (*boosting*) reponderando amostras com maior erro de classificação.
+   * Configuração ótima: `n_estimators=100, learning_rate=0.5`.
+6. **Baselines de Referência:**
+   * `Baseline (mais frequente)`: predição determinística da classe majoritária.
+   * `Baseline (aleatório)`: predição estratificada estocástica.
 
-Todos avaliados no mesmo protocolo (mesmo pipeline, mesmas dobras e mesmas métricas):
+### 5. Resultados Experimentais
 
-1. **Árvore de Decisão** – `DecisionTreeClassifier`
-2. **K-Vizinhos Mais Próximos** – `KNeighborsClassifier`
-3. **Máquina de Vetores de Suporte** – `SVC` (kernel RBF)
-4. **Floresta Aleatória** – `RandomForestClassifier`
-5. **AdaBoost** – `AdaBoostClassifier`
-
-### 5. Métricas Reportadas
-
-Acurácia, Precisão Macro, Revocação Macro, F1 Macro (média entre as 4 classes) e Matriz de Confusão.
-
-### 6. Resultados
-
-**Validação Cruzada (5-Fold, média ± desvio):**
+**Validação Cruzada (5-Fold Stratified Group CV no Treino, média ± desvio padrão):**
 
 | Modelo | Acurácia | Precisão Macro | Revocação Macro | F1 Macro |
 |---|---|---|---|---|
-| Árvore de Decisão | 0,4272 ± 0,0049 | 0,2923 ± 0,0037 | 0,2919 ± 0,0035 | **0,2916 ± 0,0035** |
-| KNN | 0,3991 ± 0,0026 | 0,2741 ± 0,0065 | 0,2508 ± 0,0018 | 0,2464 ± 0,0026 |
-| SVM | 0,5224 ± 0,0010 | 0,3196 ± 0,0185 | 0,2693 ± 0,0014 | 0,2146 ± 0,0028 |
-| Random Forest | **0,5244 ± 0,0054** | **0,4970 ± 0,0902** | 0,2886 ± 0,0039 | 0,2600 ± 0,0050 |
-| AdaBoost | 0,5192 ± 0,0057 | 0,3075 ± 0,0153 | 0,2825 ± 0,0043 | 0,2475 ± 0,0070 |
+| Baseline (mais frequente) | 0,1952 ± 0,0006 | 0,0325 ± 0,0001 | 0,1667 ± 0,0000 | 0,0544 ± 0,0001 |
+| Baseline (aleatório) | 0,1737 ± 0,0004 | 0,1686 ± 0,0004 | 0,1689 ± 0,0004 | 0,1687 ± 0,0004 |
+| Árvore de Decisão | 0,7428 ± 0,0182 | 0,7350 ± 0,0149 | 0,7322 ± 0,0158 | 0,7303 ± 0,0149 |
+| KNN | 0,7574 ± 0,0192 | 0,7599 ± 0,0189 | 0,7498 ± 0,0174 | 0,7487 ± 0,0172 |
+| SVM (Kernel RBF) | 0,8268 ± 0,0114 | 0,8229 ± 0,0086 | 0,8199 ± 0,0101 | 0,8181 ± 0,0102 |
+| **Random Forest** | **0,8466 ± 0,0229** | **0,8424 ± 0,0209** | **0,8417 ± 0,0189** | **0,8389 ± 0,0207** |
+| AdaBoost | 0,7292 ± 0,0208 | 0,7269 ± 0,0157 | 0,7154 ± 0,0137 | 0,7126 ± 0,0153 |
 
-**Conjunto de Teste (holdout 20%):**
+**Avaliação Final no Conjunto de Teste Reservado (Holdout 20%):**
 
 | Modelo | Acurácia | Precisão Macro | Revocação Macro | F1 Macro |
 |---|---|---|---|---|
-| Árvore de Decisão | 0,4246 | 0,2925 | 0,2918 | **0,2918** |
-| KNN | 0,3975 | 0,2724 | 0,2498 | 0,2460 |
-| SVM | 0,5247 | 0,3565 | 0,2709 | 0,2163 |
-| Random Forest | **0,5287** | **0,4676** | **0,2965** | 0,2734 |
-| AdaBoost | 0,5130 | 0,3076 | 0,2774 | 0,2432 |
+| Baseline (mais frequente) | 0,1962 | 0,0327 | 0,1667 | 0,0547 |
+| Baseline (aleatório) | 0,1734 | 0,1675 | 0,1675 | 0,1674 |
+| Árvore de Decisão | 0,7334 | 0,7278 | 0,7265 | 0,7233 |
+| KNN | 0,7493 | 0,7510 | 0,7463 | 0,7420 |
+| SVM (Kernel RBF) | 0,7939 | 0,7836 | 0,7875 | 0,7833 |
+| **Random Forest** | **0,8186** | **0,8118** | **0,8167** | **0,8105** |
+| AdaBoost | 0,7294 | 0,7178 | 0,7159 | 0,7113 |
 
-**Figuras de avaliação:**
-
-* `figures/06_comparacao_modelos_cv.png` – `barplot` agrupado comparando as 4 métricas na validação cruzada.
-* `figures/07_comparacao_modelos_teste.png` – barras agrupadas no conjunto de teste.
-* `figures/cm_<modelo>.png` – `heatmap` da matriz de confusão de cada um dos 5 modelos.
-
-**Discussão:** os ensembles baseados em árvores (Random Forest e AdaBoost) e o SVM obtêm as maiores acurácias (~0,52), superando Árvore de Decisão e KNN. Entretanto, o desempenho **macro** é modesto para todos, reflexo do forte desbalanceamento: os modelos tendem a favorecer a classe majoritária `hot_100_entry`. A Árvore de Decisão apresenta o melhor F1 Macro no teste, por distribuir melhor os acertos entre as classes raras, enquanto o Random Forest atinge a melhor precisão macro. Em suma, as features de áudio isoladas têm poder preditivo limitado para distinguir os quatro níveis de sucesso na parada.
+**Figuras de Avaliação Geradas:**
+* `figures/06_comparacao_modelos_cv.png`: Gráfico de barras com barras de erro do F1-Macro na validação cruzada.
+* `figures/07_comparacao_modelos_teste.png`: Gráfico comparativo de todas as métricas no teste final.
+* `figures/cm_arvore_de_decisao.png`, `figures/cm_knn.png`, `figures/cm_svm.png`, `figures/cm_random_forest.png`, `figures/cm_adaboost.png`: Matrizes de confusão normalizadas para cada classificador.
+* `figures/hiperparametros_busca.csv`: Registro completo do grid search de parâmetros.
 
 ---
 
@@ -195,21 +220,31 @@ Conforme autorizado pelo Apêndice A e B do edital (*"instâncias sintéticas pe
 ```text
 Trabalho-Final-IA/
 ├── README.md                                # Documentação unificada do projeto
+├── requirements.txt                         # Dependências do projeto Python
+├── setup.sh                                 # Script de configuração automática do ambiente
 ├── .gitignore                               # Arquivos ignorados pelo Git
 ├── EC_IA_Trabalho_02_2026_FINAL (1).pdf     # Enunciado oficial
 │
 ├── Aprendizado Supervisionado/              # Parte 1: Supervisionado e Ensembles
 │   ├── analise.py                           # EDA + preparo + 5 modelos + gráficos
-│   ├── billboard_hot_100_spotify_audio_features_enriched.csv  # Base de dados
-│   └── figures/                             # Gráficos gerados (seaborn)
+│   ├── dataset.csv                          # Base de dados (Spotify 114k Tracks)
+│   └── figures/                             # Gráficos gerados (seaborn/matplotlib)
 │       ├── 01_target_distribuicao.png
-│       ├── 02_valores_ausentes.png
-│       ├── 03_correlacao_heatmap.png
-│       ├── 04_boxplots_top_features.png
-│       ├── 05_pairplot_top_features.png
+│       ├── 02_correlacao_heatmap.png
+│       ├── 03_boxplot_caracteristicas_sonoras.png
+│       ├── 04_distribuicoes_densidade_kde.png
 │       ├── 06_comparacao_modelos_cv.png
 │       ├── 07_comparacao_modelos_teste.png
-│       └── cm_*.png                         # Matrizes de confusão dos 5 modelos
+│       ├── 10_arvore_decisao.png            # Visualização da árvore (níveis 1..3)
+│       ├── cm_*.png                         # Matrizes de confusão dos modelos
+│       ├── resultados_cv.csv                # Métricas médias e desvios do 5-Fold CV
+│       ├── resultados_teste.csv             # Métricas no conjunto de teste holdout
+│       └── hiperparametros_busca.csv        # Estudo paramétrico e ablação
+│
+├── reports/                                 # Relatórios Técnicos em LaTeX e PDF
+│   ├── relatorio_supervisionado.tex         # Código-fonte LaTeX da Parte 1
+│   ├── relatorio_supervisionado.pdf         # Relatório técnico compilado (5 páginas)
+│   └── figures/                             # Figuras em alta resolução do relatório
 │
 ├── Problema 33 - Seleção de Genes/          # Parte 2: Computação Natural
 │   ├── src/
@@ -232,19 +267,40 @@ Trabalho-Final-IA/
 
 ---
 
-## Como Executar
+## Como Configurar e Executar
 
-### Pré-requisitos
-Instalar as dependências necessárias:
+### Configuração Automática do Ambiente
+Execute o script `setup.sh` para criar o ambiente virtual (`.venv`) e instalar todas as dependências automaticamente:
 ```bash
-pip install numpy pandas scikit-learn matplotlib seaborn
+chmod +x setup.sh
+./setup.sh
+```
+
+Ou configure manualmente via pip:
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 ```
 
 ### Executar a Parte 1 (Aprendizado Supervisionado)
-Roda a EDA, o preparo dos dados, a validação cruzada e a avaliação dos 5 modelos, salvando os gráficos em `Aprendizado Supervisionado/figures/`:
+Roda a EDA, o preparo dos dados sem vazamento, a validação cruzada (5-fold) e a avaliação dos 5 modelos no teste holdout, salvando os gráficos e tabelas em `Aprendizado Supervisionado/figures/`:
 ```bash
+source .venv/bin/activate
 python "Aprendizado Supervisionado/analise.py"
 ```
+
+### Compilar o Relatório Técnico em LaTeX (Parte 1)
+O relatório técnico detalhado da Parte 1 está pronto para compilação em `reports/`:
+```bash
+cd reports
+# Utilizando o compilador Tectonic (já instalado):
+~/.local/bin/tectonic relatorio_supervisionado.tex
+
+# Ou alternativamente com pdflatex (TeX Live):
+# pdflatex relatorio_supervisionado.tex
+```
+O documento resultante será gerado em `reports/relatorio_supervisionado.pdf`.
 
 ### Executar as Demonstrações do Problema 33
 Executa cada algoritmo na instância oficial de 300 genes, comparando o resultado obtido contra os baselines de referência:
