@@ -1,0 +1,234 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{geometry}
+\geometry{top=2cm, bottom=2cm, left=2.1cm, right=2.1cm}
+
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage[colorlinks=true, linkcolor=blue!70!black, citecolor=blue!70!black, urlcolor=blue!70!black]{hyperref}
+
+\setlength{\parskip}{2pt}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{0pt}
+\setlength{\textfloatsep}{6pt}
+\setlength{\floatsep}{5pt}
+\setlength{\intextsep}{5pt}
+\renewcommand{\arraystretch}{0.95}
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{6pt}{3pt}
+\titlespacing*{\subsection}{0pt}{4pt}{2pt}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.6em}{}
+
+
+\begin{document}
+
+\begin{center}
+{\large\textbf{CEFET-MG --- Campus Divinópolis --- Departamento de Computação}}\\
+Inteligência Artificial (G05IART0.02) --- 2026/2 --- Prof. Dr. Tiago Alves de Oliveira\\[3pt]
+{\Large\textbf{Trabalho 2 --- Parte 1: Aprendizado Supervisionado e Ensembles na Classificação de Gêneros Musicais}}\\[3pt]
+\textbf{Danniel Vieira Holanda} (\texttt{dannielvh7@gmail.com}) \quad
+\textbf{William Douglas Santos Branquinho Leão} (\texttt{wdsbleao@gmail.com})\\
+Novembro de 2026
+\end{center}
+\vspace{-6pt}
+
+\begin{abstract}
+\noindent Comparamos cinco algoritmos de aprendizado supervisionado (Árvore de Decisão, $k$-NN, SVM, Random Forest e AdaBoost) na classificação de seis gêneros musicais do \textit{Spotify Tracks Dataset}, com dois baselines. Para evitar vazamento de dados, a divisão foi agrupada por artista (\texttt{StratifiedGroupKFold}) e as transformações ficaram dentro de pipelines ajustados só no treino. O Random Forest foi o melhor, com F1 Macro de $83{,}89\%$ na validação cruzada e $81{,}05\%$ no teste holdout, seguido pelo SVM com kernel RBF ($78{,}33\%$ no teste). Sem escalonamento, a acurácia do $k$-NN cai de $77{,}1\%$ para $35{,}4\%$.
+\end{abstract}
+
+\section{Introdução}
+A classificação automática de gêneros musicais é usada em recomendação e organização de acervos~\cite{pandya2022spotify}. O resultado depende da representação dos dados, da validação e do cuidado contra vazamento, e não só do algoritmo. Todos os modelos seguiram o mesmo protocolo, com sementes fixas e scripts automatizados.
+
+\section{Base de Dados}
+\textbf{Origem.} \textit{Spotify Tracks Dataset}, publicado no Kaggle por Maharshi Pandya~\cite{pandya2022spotify}: $114{.}000$ faixas em $114$ gêneros ($1{.}000$ por gênero), com atributos de áudio da Spotify Web API. A tarefa é a classificação multiclasse de \texttt{track\_genre}. Licença: \textit{CC0: Public Domain} no Kaggle, com dados derivados da Spotify Web API e sujeitos aos termos de serviço para desenvolvedores da plataforma.
+
+\textbf{Justificativa e limitações.} O alvo tem significado claro, os atributos são documentados e o tamanho permite validação cruzada em tempo razoável. O campo \texttt{artists} permite avaliar a generalização para artistas não vistos. Selecionamos seis gêneros contrastantes (\texttt{classical}, \texttt{hip-hop}, \texttt{heavy-metal}, \texttt{country}, \texttt{techno}, \texttt{sleep}), o que simplifica o problema: o desempenho aqui não representa o dos $114$ gêneros, muitos estilisticamente próximos. Os atributos são estimados por algoritmos proprietários do Spotify, o rótulo é o da lista em que a faixa foi coletada (não uma anotação por faixa) e as proporções entre gêneros são artificiais.
+
+\textbf{Limpeza.} Nos seis gêneros selecionados ($6{.}000$ faixas brutas, $1{.}000$ por gênero), não havia nenhum valor ausente nos atributos de áudio nem nos metadados primários. A limpeza procedeu em quatro etapas: (i) remoção de nulos em metadados (0 registros eliminados); (ii) remoção de faixas com sobreposição de gênero (0 faixas com mesmo \texttt{track\_id} associado a mais de um dos 6 gêneros); (iii) eliminação de duplicidades estritas por \texttt{track\_id} ($78$ faixas redundantes removidas, restando $5{.}922$); e (iv) expurgo de gravações idênticas registradas com IDs distintos mediante o par (\texttt{artists}, \texttt{track\_name}) ($877$ registros descartados). Restaram exatamente \textbf{$5{.}045$} instâncias íntegras e não ambíguas. Não tratamos valores extremos (são faixas reais e as árvores são pouco sensíveis a eles) e não fizemos seleção de atributos.
+
+\textbf{Atributos.} Descartamos \texttt{popularity}, que depende de divulgação e data de lançamento, e não do som. Mantivemos $14$: 10 contínuos (\texttt{danceability}, \texttt{energy}, \texttt{loudness}, \texttt{speechiness}, \texttt{acousticness}, \texttt{instrumentalness}, \texttt{liveness}, \texttt{valence}, \texttt{tempo}, \texttt{duration\_ms}), 2 categóricos (\texttt{key}, \texttt{time\_signature}) e 2 binários (\texttt{mode}, \texttt{explicit}).
+
+\section{Análise Exploratória}
+As classes são razoavelmente equilibradas: \texttt{heavy-metal} $986$ ($19{,}5\%$), \texttt{techno} $956$ ($19{,}0\%$), \texttt{sleep} $948$ ($18{,}8\%$), \texttt{classical} $815$ ($16{,}2\%$), \texttt{hip-hop} $733$ ($14{,}5\%$) e \texttt{country} $607$ ($12{,}0\%$). A Figura~\ref{fig:alvo} resume a distribuição. A Figura~\ref{fig:eda}a mostra correlações esperadas: \texttt{energy} e \texttt{loudness} ($r=+0{,}81$), \texttt{energy} e \texttt{acousticness} ($r=-0{,}79$) e, mais fraca, \texttt{valence} e \texttt{danceability} ($r=+0{,}44$). Pela Figura~\ref{fig:eda}b, \texttt{heavy-metal} tem \texttt{energy} e \texttt{loudness} altos e \texttt{acousticness} quase nula; \texttt{classical} e \texttt{sleep} têm mediana de \texttt{acousticness} acima de $0{,}90$ e se separam por \texttt{danceability} e \texttt{valence}; \texttt{techno} combina \texttt{instrumentalness} alta com pulso regular; \texttt{hip-hop} se destaca por \texttt{speechiness}. Para os atributos categóricos e binários: (i) \texttt{explicit} concentra-se fortemente no \texttt{hip-hop} ($24{,}7\%$), seguido por \texttt{heavy-metal} ($8{,}4\%$), \texttt{country} ($4{,}8\%$) e \texttt{techno} ($2{,}7\%$), sendo nulo ($0{,}0\%$) em \texttt{classical} e \texttt{sleep}; (ii) a escala maior (\texttt{mode}$\,=1$) predomina no \texttt{country} ($87{,}8\%$), \texttt{classical} ($74{,}4\%$) e \texttt{sleep} ($70{,}1\%$), enquanto \texttt{hip-hop} ($46{,}0\%$) e \texttt{techno} ($55{,}9\%$) exploram predominantemente escalas menores; (iii) o compasso quaternário padrão ($4/4$) alcança mais de $90\%$ em \texttt{techno} ($96{,}8\%$), \texttt{hip-hop} ($94{,}7\%$), \texttt{heavy-metal} ($94{,}4\%$) e \texttt{country} ($90{,}4\%$), mas cai para $69{,}0\%$ em \texttt{classical} (onde há frequentes compassos ternários $3/4$) e apenas $42{,}6\%$ em \texttt{sleep} (pela natureza descompassada de faixas ambientes); e (iv) as tonalidades (\texttt{key}) distribuem-se pela escala cromática com picos em Sol ($12{,}8\%$) e Ré ($12{,}4\%$) no clássico, e Lá ($14{,}8\%$) no heavy metal.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\textwidth]{figures/01_target_distribuicao.png}
+    \caption{Distribuição das classes no conjunto de $5{.}045$ faixas.}
+    \label{fig:alvo}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.34\textwidth}
+        \includegraphics[width=\textwidth]{figures/02_correlacao_heatmap.png}
+        \caption{Correlação de Pearson}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.62\textwidth}
+        \includegraphics[width=\textwidth]{figures/03_boxplot_caracteristicas_sonoras.png}
+        \caption{Características acústicas por gênero}
+    \end{subfigure}
+    \caption{Análise exploratória das variáveis contínuas.}
+    \label{fig:eda}
+\end{figure}
+
+\section{Protocolo de Validação}
+\textbf{Vazamento por artista.} Divisões aleatórias por faixa permitem que o mesmo artista caia no treino e no teste, e o modelo pode aprender a assinatura de produção do artista em vez do gênero. Usamos o \texttt{StratifiedGroupKFold} agrupando por \texttt{artists}, de modo que $\text{Artistas}_{\text{Treino}} \cap \text{Artistas}_{\text{Teste}} = \emptyset$ (verificado em código).
+
+\textbf{Divisão.} $80\%$ para desenvolvimento ($4{.}036$ faixas, $1{.}762$ artistas) e $20\%$ para o teste holdout ($1{.}009$ faixas, $440$ artistas), sem uso na exploração nem no ajuste. No treino, validação cruzada agrupada e estratificada de 5 dobras. As mesmas dobras valeram para todos os modelos.
+
+\textbf{Pipeline}~\cite{pedregosa2011scikit}. \texttt{StandardScaler} ($z=(x-\mu_{\text{treino}})/\sigma_{\text{treino}}$) nas 10 variáveis contínuas; \texttt{OneHotEncoder} (\texttt{handle\_unknown='ignore'}) em \texttt{key} e \texttt{time\_signature}, totalizando 24 colunas; \texttt{passthrough} em \texttt{mode} e \texttt{explicit}. Tudo é ajustado apenas nas dobras de treino.
+
+\textbf{Seleção de hiperparâmetros.} Avaliamos grades estruturadas de hiperparâmetros por validação cruzada no conjunto de treino, selecionando a configuração que maximizou o F1-Score Macro médio (métrica que penaliza o favorecimento a classes majoritárias). O teste não foi usado para escolher modelos nem parâmetros. Semente fixa \texttt{random\_state = 42}; Python 3.12.3; scikit-learn 1.9.1. Como a escolha e a estimativa de CV usam as mesmas dobras, a CV fornece uma estimativa de calibração; a avaliação não enviesada é a do holdout.
+
+\section{Modelos e Hiperparâmetros}
+A Tabela~\ref{tab:hiper} resume a busca; os resultados completos estão em \texttt{hiperparametros\_busca.csv}.
+
+\textbf{Árvore de Decisão}~\cite{quinlan1986induction}. Divide o espaço com cortes alinhados aos eixos que reduzem a impureza (Gini ou entropia). Variamos $\text{max\_depth} \in \{3,5,8,10,15,\text{None}\}$: com profundidade $3$ há subajuste (F1 de $59{,}1\%$) e sem limite de profundidade ocorre sobreajuste aos dados de treino (F1 de $73{,}03\%$, configuração padrão mantida como baseline na Tabela~\ref{tab:resultados_cv}); a poda com profundidade $10$ e entropia elevou o F1 na CV para $75{,}5\%$ ($76{,}3\%$ com Gini), resultando em $72{,}33\%$ de F1 Macro no teste holdout. A Figura~\ref{fig:arvore} ilustra os três primeiros níveis da árvore: o corte de raiz opera sobre \texttt{loudness} ($\le -0{,}13$ padronizado), bifurcando músicas suaves (\texttt{sleep} e \texttt{classical}) das faixas intensas. No ramo esquerdo (baixa intensidade), faixas com baixa dançabilidade ($\le -1{,}11$) são direcionadas para \texttt{sleep}, enquanto faixas acústicas com estrutura melódica ($\text{acousticness} > 1{,}19$) classificam-se como \texttt{classical}. No ramo direito (alto volume), baixa dançabilidade associada a ausência total de acústica ($\le -0{,}74$) isola o \texttt{heavy-metal}, ao passo que alta dançabilidade com vocais presentes ($\text{instrumentalness} \le -0{,}55$) separa o \texttt{hip-hop} do \texttt{techno} eletrônico.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.88\textwidth]{figures/10_arvore_decisao.png}
+    \caption{Primeiros níveis da Árvore de Decisão (profundidade limitada a 3 para legibilidade).}
+    \label{fig:arvore}
+\end{figure}
+
+\textbf{$k$-NN}~\cite{cover1967nearest}. Voto dos $k$ vizinhos pela distância euclidiana; testamos $k \in \{3,5,7,11,15,21\}$ com pesos uniformes e por distância. Sem o \texttt{StandardScaler}, com $k=11$, a acurácia cai de $77{,}08\%$ para $35{,}36\%$ (F1 Macro de $76{,}15\%$ para $33{,}91\%$): \texttt{duration\_ms} ($\sim\!10^5$) domina a distância e os atributos em $[0,1]$ perdem o peso. Embora $k=21$ uniforme tenha atingido F1 de $77{,}2\%$ na CV, adotou-se $k=11$ com ponderação pelo inverso da distância (\texttt{weights='distance'}) para o teste por preservar melhor fronteiras locais entre gêneros vizinhos (como \texttt{techno} e \texttt{hip-hop}) sem suavização excessiva, alcançando $74{,}20\%$ de F1 Macro e $74{,}93\%$ de acurácia.
+
+\textbf{SVM}~\cite{cortes1995support}. Comparamos kernel linear e RBF, $K(\mathbf{x}_i,\mathbf{x}_j)=\exp(-\gamma\|\mathbf{x}_i-\mathbf{x}_j\|^2)$, com $C\in\{0{,}5;1{,}0;3{,}4\}$. Na comparação inicial da Tabela~\ref{tab:resultados_cv}, empregou-se $C=1{,}0$ e escala automática $\gamma = 1 / (N_{\text{features}} \cdot \text{Var}(X))$. O RBF superou o linear (cerca de $81{,}8\%$ de acurácia na CV) em todas as configurações, confirmando fronteiras não lineares. Com $C=3{,}4$, o F1 Macro subiu para $82{,}03\%$ na CV e alcançou $78{,}33\%$ no teste ($79{,}39\%$ de acurácia).
+
+\textbf{Random Forest}~\cite{breiman2001random}. \textit{Bagging}: $B$ árvores treinadas em amostras \textit{bootstrap}, com $\sqrt{D}\approx5$ atributos sorteados por nó para descorrelacioná-las; a predição é o voto. Variamos $n\_estimators\in\{50,100,200\}$ e $\text{max\_depth}\in\{10,25,\text{None}\}$. Escolhemos $100$ árvores e profundidade $25$ (F1 de $83{,}86\%$ na CV e $81{,}05\%$ no teste).
+
+\textbf{AdaBoost}~\cite{freund1997decision}. \textit{Boosting} sequencial com \textit{stumps}: a cada iteração $m$, os exemplos errados ganham peso, $w_i^{(m+1)}=w_i^{(m)}\exp\!\big(\alpha_m\,\mathbb{I}(y_i\neq h_m(\mathbf{x}_i))\big)$, e o estimador seguinte se concentra neles. Variamos $n\_estimators\in\{50,100,150\}$ e $\eta\in\{0{,}3;0{,}5;1{,}0\}$. Com $\eta=0{,}5$ e $100$ estimadores o resultado foi mais estável, e o teste deu $72{,}94\%$ de acurácia.
+
+\begin{table}[H]
+\centering
+\caption{Amostra da busca de hiperparâmetros (CV no treino).}
+\label{tab:hiper}
+\scriptsize
+\begin{tabular}{llcc|llcc}
+\toprule
+\textbf{Modelo} & \textbf{Configuração} & \textbf{Acc.} & \textbf{F1} & \textbf{Modelo} & \textbf{Configuração} & \textbf{Acc.} & \textbf{F1} \\
+\midrule
+Árvore & \texttt{gini, depth=3} & 0,661 & 0,591 & SVM & \texttt{linear, C=1} & 0,818 & 0,808 \\
+Árvore & \texttt{gini, depth=10} & 0,772 & 0,763 & SVM & \texttt{rbf, C=1} & 0,827 & 0,818 \\
+Árvore & \texttt{entropy, depth=10} & 0,765 & 0,755 & SVM & \texttt{rbf, C=3,4} & 0,829 & 0,820 \\
+Árvore & \texttt{gini, depth=None} & 0,743 & 0,730 & RF & \texttt{n=50, depth=10} & 0,838 & 0,830 \\
+$k$-NN & \texttt{k=3, uniforme} & 0,739 & 0,730 & RF & \texttt{n=100, depth=25} & 0,846 & 0,839 \\
+$k$-NN & \texttt{k=11, uniforme} & 0,771 & 0,762 & RF & \texttt{n=200, depth=25} & 0,848 & 0,840 \\
+$k$-NN & \texttt{k=21, uniforme} & 0,780 & 0,772 & Ada & \texttt{n=50, lr=1,0} & 0,713 & 0,697 \\
+$k$-NN & \textbf{\texttt{k=11, sem scaler}} & \textbf{0,354} & \textbf{0,339} & Ada & \texttt{n=100, lr=0,5} & 0,726 & 0,710 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Resultados}
+\begin{table}[H]
+\centering
+\caption{Validação cruzada de 5 dobras no treino (média $\pm$ desvio padrão).}
+\label{tab:resultados_cv}
+\scriptsize
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Modelo} & \textbf{Acurácia} & \textbf{Prec. Macro} & \textbf{Rev. Macro} & \textbf{F1 Macro} \\
+\midrule
+Baseline (frequente) & $0{,}195 \pm 0{,}001$ & $0{,}033 \pm 0{,}000$ & $0{,}167 \pm 0{,}000$ & $0{,}054 \pm 0{,}000$ \\
+Baseline (aleatório) & $0{,}174 \pm 0{,}000$ & $0{,}169 \pm 0{,}000$ & $0{,}169 \pm 0{,}000$ & $0{,}169 \pm 0{,}000$ \\
+Árvore de Decisão    & $0{,}743 \pm 0{,}018$ & $0{,}735 \pm 0{,}015$ & $0{,}732 \pm 0{,}016$ & $0{,}730 \pm 0{,}015$ \\
+$k$-NN ($k=11$)      & $0{,}757 \pm 0{,}019$ & $0{,}760 \pm 0{,}019$ & $0{,}750 \pm 0{,}017$ & $0{,}749 \pm 0{,}017$ \\
+SVM (RBF)            & $0{,}827 \pm 0{,}011$ & $0{,}823 \pm 0{,}009$ & $0{,}820 \pm 0{,}010$ & $0{,}818 \pm 0{,}010$ \\
+\textbf{Random Forest} & $\mathbf{0{,}847 \pm 0{,}023}$ & $\mathbf{0{,}842 \pm 0{,}021}$ & $\mathbf{0{,}842 \pm 0{,}019}$ & $\mathbf{0{,}839 \pm 0{,}021}$ \\
+AdaBoost             & $0{,}729 \pm 0{,}021$ & $0{,}727 \pm 0{,}016$ & $0{,}715 \pm 0{,}014$ & $0{,}713 \pm 0{,}015$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Desempenho no teste holdout (20\% dos dados, $1{.}009$ faixas).}
+\label{tab:resultados_teste}
+\scriptsize
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Modelo} & \textbf{Acurácia} & \textbf{Prec. Macro} & \textbf{Rev. Macro} & \textbf{F1 Macro} \\
+\midrule
+Baseline (frequente) & 0,196 & 0,033 & 0,167 & 0,055 \\
+Baseline (aleatório) & 0,173 & 0,168 & 0,168 & 0,167 \\
+Árvore de Decisão    & 0,733 & 0,728 & 0,727 & 0,723 \\
+$k$-NN               & 0,749 & 0,751 & 0,746 & 0,742 \\
+SVM (RBF)            & 0,794 & 0,784 & 0,788 & 0,783 \\
+\textbf{Random Forest} & \textbf{0,819} & \textbf{0,812} & \textbf{0,817} & \textbf{0,811} \\
+AdaBoost             & 0,729 & 0,718 & 0,716 & 0,711 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Acurácia e desequilíbrio.} As classes não são perfeitamente equilibradas, e a acurácia sozinha pode enganar: o baseline que sempre prevê a classe mais frequente tem acurácia de $19{,}5\%$, mas F1 Macro de $5{,}4\%$, porque nunca acerta cinco das seis classes. Por isso reportamos também precisão, revocação e F1 macro.
+
+\textbf{Matrizes de confusão} (Figura~\ref{fig:cm}). \texttt{heavy-metal} e \texttt{sleep} foram as mais fáceis, com precisão acima de $90\%$ no RF e no SVM. \texttt{classical} e \texttt{sleep} se confundem um pouco, pela \texttt{acousticness} alta e pela ausência de bateria. \texttt{hip-hop} e \texttt{techno} concentram os erros da árvore e do AdaBoost: faixas de hip-hop instrumentais têm andamento e timbre próximos aos do techno.
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.30\textwidth}
+        \includegraphics[width=\textwidth]{figures/cm_arvore_de_decisao.png}
+        \caption{Árvore de Decisão}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.30\textwidth}
+        \includegraphics[width=\textwidth]{figures/cm_knn.png}
+        \caption{$k$-NN ($k=11$)}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.30\textwidth}
+        \includegraphics[width=\textwidth]{figures/cm_svm.png}
+        \caption{SVM (RBF)}
+    \end{subfigure}
+    \\[4pt]
+    \begin{subfigure}[b]{0.30\textwidth}
+        \includegraphics[width=\textwidth]{figures/cm_random_forest.png}
+        \caption{Random Forest}
+    \end{subfigure}
+    \hspace{0.05\textwidth}
+    \begin{subfigure}[b]{0.30\textwidth}
+        \includegraphics[width=\textwidth]{figures/cm_adaboost.png}
+        \caption{AdaBoost}
+    \end{subfigure}
+    \caption{Matrizes de confusão no teste holdout.}
+    \label{fig:cm}
+\end{figure}
+
+\section{Discussão}
+\textbf{(a) Melhor modelo.} O Random Forest foi o melhor nas quatro métricas, na CV ($84{,}66\%$ de acurácia e $83{,}89\%$ de F1 Macro) e no teste ($81{,}86\%$ e $81{,}05\%$). Precisão ($81{,}18\%$) e revocação ($81{,}67\%$) macro ficaram próximas, então o modelo não favoreceu as classes maiores. O SVM RBF ficou em segundo ($79{,}39\%$ de acurácia no teste).
+
+\textbf{(b) Ensembles contra a árvore individual.} O Random Forest superou a árvore em cerca de 9 pontos de F1 Macro ($81{,}05\%$ contra $72{,}33\%$): árvores profundas têm variância alta, e a média de árvores treinadas em amostras diferentes e com atributos sorteados reduz essa variância (não por $1/B$, pois as árvores são correlacionadas). O AdaBoost não superou a árvore podada ($72{,}94\%$ e $71{,}13\%$ contra $73{,}34\%$ e $72{,}33\%$): com \textit{stumps}, cada estimador corta uma única variável, e as interações entre energia, dançabilidade e acusticidade exigiriam muitas iterações, além de o método ser sensível a ruído e a sobreposição entre gêneros. Um ensemble, portanto, não é superior por definição: depende da agregação e da capacidade dos estimadores base.
+
+\textbf{(c) Pré-processamento.} No $k$-NN, sem escalonamento \texttt{duration\_ms} domina a distância e a acurácia cai de $77{,}08\%$ para $35{,}36\%$. No SVM, o kernel RBF depende de $\|\mathbf{x}_i-\mathbf{x}_j\|^2$, então uma variável de grande magnitude domina o expoente e degenera a matriz de Gram. O One-Hot em \texttt{key} e \texttt{time\_signature} evita que o modelo trate tonalidades como escala numérica (Si $=11$ como ``onze vezes'' Dó $=0$).
+
+\textbf{(d) Limitações.} (i) Os atributos do Spotify são escalares agregados e perdem a variação ao longo da faixa, que só espectrogramas ou aprendizado profundo capturariam. (ii) Gêneros são subjetivos e se sobrepõem (hip-hop com guitarras de metal, por exemplo), o que impõe um limite ao desempenho (erro de Bayes). (iii) Faixas atípicas atrapalham mais os métodos de vizinhança. (iv) O recorte de seis gêneros contrastantes torna o problema mais fácil que o original.
+
+\section{Conclusão}
+O protocolo agrupado por artista e os pipelines evitaram vazamento, e as métricas refletem a generalização para artistas inéditos. O Random Forest foi o melhor ($81{,}86\%$ de acurácia no teste). Os experimentos mostraram que o escalonamento é indispensável para $k$-NN e SVM, que limitar a profundidade ajuda a árvore e que o ganho de um ensemble depende dos estimadores base. Código, instruções de reprodução e sementes: \url{https://github.com/dannielvh/Trabalho-Final-IA}, seções ``Parte 1 --- Aprendizado Supervisionado e Ensembles'' e ``Como Configurar e Executar'' do \texttt{README.md}.
+
+\begin{thebibliography}{9}
+\footnotesize
+\bibitem{pandya2022spotify} M.~Pandya, ``Spotify 114k Tracks Dataset,'' \emph{Kaggle}, 2022. \url{https://www.kaggle.com/datasets/maharshipandya/spotify-tracks-dataset}.
+\bibitem{breiman2001random} L.~Breiman, ``Random Forests,'' \emph{Machine Learning}, vol.~45, no.~1, pp.~5--32, 2001.
+\bibitem{freund1997decision} Y.~Freund and R.~E.~Schapire, ``A decision-theoretic generalization of on-line learning and an application to boosting,'' \emph{J. Comput. Syst. Sci.}, vol.~55, no.~1, pp.~119--139, 1997.
+\bibitem{cortes1995support} C.~Cortes and V.~Vapnik, ``Support-vector networks,'' \emph{Machine Learning}, vol.~20, no.~3, pp.~273--297, 1995.
+\bibitem{cover1967nearest} T.~Cover and P.~Hart, ``Nearest neighbor pattern classification,'' \emph{IEEE Trans. Inf. Theory}, vol.~13, no.~1, pp.~21--27, 1967.
+\bibitem{quinlan1986induction} J.~R.~Quinlan, ``Induction of decision trees,'' \emph{Machine Learning}, vol.~1, no.~1, pp.~81--106, 1986.
+\bibitem{pedregosa2011scikit} F.~Pedregosa \emph{et~al.}, ``Scikit-learn: Machine learning in Python,'' \emph{JMLR}, vol.~12, pp.~2825--2830, 2011.
+\end{thebibliography}
+
+\end{document}
