@@ -14,7 +14,7 @@ Formulação Matemática:
     * D: total de genes da instância.
     * alpha: peso da penalidade de dimensionalidade (ex.: 0.05).
 """
-
+ 
 from typing import Any, Dict, Tuple, Union
 import numpy as np
 from sklearn.base import clone
@@ -103,6 +103,7 @@ class GeneSelectionProblem:
         # O pré-processamento (StandardScaler) fica dentro do Pipeline para ser ajustado
         # estritamente em cada dobra de treino da CV, evitando vazamento de dados (data leakage)
         self.cv = StratifiedKFold(n_splits=self.cv_folds, shuffle=True, random_state=self.seed)
+        self._cv_splits = list(self.cv.split(self.X_dev, self.y_dev))
         self.estimator = Pipeline([
             ("scaler", StandardScaler()),
             ("knn", KNeighborsClassifier(n_neighbors=3)),
@@ -202,14 +203,37 @@ class GeneSelectionProblem:
         X_selected = self.X_dev[:, selected_indices]
 
         # Avaliação com validação cruzada estratificada (F1 macro) sobre desenvolvimento
-        scores = cross_val_score(
-            self.estimator,
-            X_selected,
-            self.y_dev,
-            cv=self.cv,
-            scoring="f1_macro",
-        )
-        f1_macro = float(np.mean(scores))
+        # Execução vetorizada equivalente ao Pipeline(StandardScaler + KNN k=3) em cada dobra
+        fold_f1_scores = 0.0
+        for tr_idx, va_idx in self._cv_splits:
+            X_tr = X_selected[tr_idx]
+            X_va = X_selected[va_idx]
+            y_tr = self.y_dev[tr_idx]
+            y_va = self.y_dev[va_idx]
+
+            mu = X_tr.mean(axis=0)
+            sd = X_tr.std(axis=0)
+            sd[sd == 0.0] = 1.0
+            X_tr_scaled = (X_tr - mu) / sd
+            X_va_scaled = (X_va - mu) / sd
+
+            dists = np.sum((X_va_scaled[:, None, :] - X_tr_scaled[None, :, :]) ** 2, axis=2)
+            nn_idx = np.argpartition(dists, 3, axis=1)[:, :3]
+            y_pred = (y_tr[nn_idx].sum(axis=1) >= 2).astype(int)
+
+            tp1 = int(np.sum((y_va == 1) & (y_pred == 1)))
+            fp1 = int(np.sum((y_va == 0) & (y_pred == 1)))
+            fn1 = int(np.sum((y_va == 1) & (y_pred == 0)))
+            f1_1 = (2.0 * tp1) / (2.0 * tp1 + fp1 + fn1) if (2 * tp1 + fp1 + fn1) > 0 else 0.0
+
+            tp0 = int(np.sum((y_va == 0) & (y_pred == 0)))
+            fp0 = int(np.sum((y_va == 1) & (y_pred == 0)))
+            fn0 = int(np.sum((y_va == 0) & (y_pred == 1)))
+            f1_0 = (2.0 * tp0) / (2.0 * tp0 + fp0 + fn0) if (2 * tp0 + fp0 + fn0) > 0 else 0.0
+
+            fold_f1_scores += 0.5 * (f1_1 + f1_0)
+
+        f1_macro = float(fold_f1_scores / self.cv_folds)
 
         # Penalidade por dimensionalidade: alpha * (|S| / D)
         penalty = self.alpha * (num_selected / self.n_features)

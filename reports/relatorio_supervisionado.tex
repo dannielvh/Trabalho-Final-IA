@@ -217,10 +217,77 @@ AdaBoost             & 0,729 & 0,718 & 0,716 & 0,711 \\
 
 \textbf{(d) Limitações.} (i) Os atributos do Spotify são escalares agregados e perdem a variação ao longo da faixa, que só espectrogramas ou aprendizado profundo capturariam. (ii) Gêneros são subjetivos e se sobrepõem (hip-hop com guitarras de metal, por exemplo), o que impõe um limite ao desempenho (erro de Bayes). (iii) Faixas atípicas atrapalham mais os métodos de vizinhança. (iv) O recorte de seis gêneros contrastantes torna o problema mais fácil que o original.
 
-\section{Conclusão}
-O protocolo agrupado por artista e os pipelines evitaram vazamento, e as métricas refletem a generalização para artistas inéditos. O Random Forest foi o melhor ($81{,}86\%$ de acurácia no teste). Os experimentos mostraram que o escalonamento é indispensável para $k$-NN e SVM, que limitar a profundidade ajuda a árvore e que o ganho de um ensemble depende dos estimadores base. Código, instruções de reprodução e sementes: \url{https://github.com/dannielvh/Trabalho-Final-IA}, seções ``Parte 1 --- Aprendizado Supervisionado e Ensembles'' e ``Como Configurar e Executar'' do \texttt{README.md}.
+\section{Parte 2 --- Formulação do Problema 33 (Seleção de Genes)}
+\textbf{Identificação e domínio.} Na lista oficial da disciplina (Apêndice~A), escolhemos o \textbf{Problema~33: Seleção de genes/variáveis em bioinformática para melhorar classificação}. Em dados de expressão gênica ($N \ll D$), a maioria dos genes é ruidosa ou redundante; selecionar um subconjunto compacto melhora a generalização e reduz o custo computacional do classificador.
 
-\begin{thebibliography}{9}
+\textbf{Variáveis de decisão e viabilidade.} Cada solução candidata é representada por uma máscara binária $\mathbf{x} = (x_1, \dots, x_D) \in \{0,1\}^D$, em que $x_i = 1$ inclui o gene $i$ e $x_i = 0$ o descarta (a coluna alvo não integra a máscara). A restrição de viabilidade exige ao menos um gene ativo ($\sum_{i=1}^D x_i \ge 1$). Caso algum operador gere o vetor nulo ($\mathbf{x}=\mathbf{0}$), o operador determinístico \texttt{repair} ativa o gene $0$, restaurando a viabilidade em $100\%$ das avaliações. A função \texttt{decode} converte vetores binários ou contínuos ($\ge 0{,}5$) para $\{0,1\}^D$.
+
+\textbf{Função objetivo unificada.} Os três métodos otimizam exatamente a mesma função objetivo:
+\begin{equation}
+    \text{Maximizar } f(\mathbf{x}) = \text{F1}_{\text{macro}}(\text{CV}) - \alpha \cdot \left(\frac{\sum_{i=1}^{D} x_i}{D}\right),
+\end{equation}
+onde $\text{F1}_{\text{macro}}(\text{CV})$ é o F1-Score Macro médio em validação cruzada estratificada de $5$ dobras sobre o conjunto de desenvolvimento, utilizando um \texttt{Pipeline} com \texttt{StandardScaler} e $k$-NN ($k=3$), e $\alpha = 0{,}05$ penaliza a dimensionalidade para induzir parcimônia.
+
+\textbf{Instância e prevenção de vazamento.} Geramos uma instância sintética controlada e reprodutível (\texttt{make\_classification}, \texttt{seed=42}) com $N=100$ amostras e $D=300$ genes ($15$ informativos, $10$ redundantes e $275$ de ruído). Antes de qualquer busca, dividimos os dados de forma estratificada ($80\%/20\%$) em conjunto de desenvolvimento ($80$ amostras, usado na CV da função objetivo) e teste holdout reservado ($20$ amostras). O pré-processamento (\texttt{StandardScaler}) é ajustado estritamente dentro de cada dobra de treino da CV e, ao final, a melhor máscara de cada execução é avaliada uma única vez no teste reservado via \texttt{evaluate\_on\_test}.
+
+\section{Parte 2 --- Meta-heurísticas Implementadas}
+Todas as meta-heurísticas foram implementadas ``do zero'' em Python e NumPy, sem uso de bibliotecas prontas de otimização, compartilhando o mesmo avaliador (\texttt{problem.py}) e o mesmo orçamento rigoroso de $1{.}000$ avaliações da função objetivo por execução.
+
+\textbf{Algoritmo Genético (AG)}~\cite{goldberg1989genetic}. Opera sobre população binária de $N_{\text{pop}}=40$ cromossomos inicializados com esparsidade controlada ($p_{\text{ones}}=0{,}10$). Em cada geração: (i) preserva os $k_{\text{elite}}=2$ melhores indivíduos por elitismo; (ii) seleciona genitores via torneio determinístico de tamanho $k_t=3$; (iii) aplica cruzamento uniforme com probabilidade $p_c=0{,}80$; e (iv) aplica mutação \textit{bit-flip} independente com taxa $p_m = 1/D \approx 0{,}0033$, seguida de reparo caso necessário.
+
+\textbf{Inteligência de Enxame --- Binary PSO}~\cite{kennedy1997discrete,clerc2002particle}. Cada uma das $30$ partículas mantém posição binária $\mathbf{x}_i \in \{0,1\}^D$ (inicializada com $p_{\text{ones}}=0{,}10$), velocidade contínua $\mathbf{v}_i \in [-V_{\max}, V_{\max}]^D$ ($V_{\max}=6{,}0$) e memória individual $\mathbf{p}_{\text{best}}$, guiada pelo melhor global $\mathbf{g}_{\text{best}}$. A velocidade é atualizada por $v_{id}(t+1) = w v_{id}(t) + c_1 r_1 (p_{id} - x_{id}(t)) + c_2 r_2 (g_d - x_{id}(t))$, com parâmetros canônicos $w=0{,}729$ e $c_1=c_2=1{,}49445$. A transição para o espaço binário ocorre via função sigmoide $S(v_{id}) = (1 + e^{-v_{id}})^{-1}$, definindo $x_{id}(t+1)=1$ se $r_3 < S(v_{id}(t+1))$ e $0$ caso contrário, com reparo determinístico para vetores nulos.
+
+\textbf{Sistema Imunológico Artificial --- CLONALG}~\cite{decastro2002learning}. Mantém um repertório de $N=20$ anticorpos binários ($p_{\text{ones}}=0{,}10$) cuja afinidade corresponde diretamente a $f(\mathbf{x})$. A cada geração: (i) seleciona os $n=10$ melhores anticorpos; (ii) gera $N_c(i) = \max(1, \text{round}(\beta N / i))$ clones proporcionais ao ranking $i$ ($\beta=0{,}4$); (iii) aplica hipermutação somática \textit{bit-flip} inversamente proporcional à afinidade normalizada, $p_{\text{mut}} = p_{\min} + (p_{\max}-p_{\min})\exp(-\rho \cdot \text{aff}_{\text{norm}})$ ($p_{\min}=1/D$, $p_{\max}=0{,}05$, $\rho=2{,}0$); (iv) mantém os $N$ melhores entre repertório e clones; e (v) realiza edição de receptor substituindo os $d=2$ piores anticorpos por novos indivíduos aleatórios viáveis.
+
+\section{Parte 2 --- Experimentos e Resultados}
+\textbf{Protocolo.} Executamos $10$ repetições independentes para cada algoritmo utilizando sementes registradas (\texttt{101} a \texttt{110}), sob orçamento idêntico de $1{.}000$ avaliações em Python~3.14.0 (Windows). Incluímos dois baselines na mesma instância: \textit{Todos os Genes} ($D=300$) e \textit{Aleatório Viável} (média nas $10$ sementes). Os casos unitários de validação (\texttt{test\_problem.py}, \texttt{test\_genetic.py}, \texttt{test\_swarm.py}, \texttt{test\_immune.py} e \texttt{test\_experiment.py}) foram verificados antes da comparação.
+
+\begin{table}[H]
+\centering
+\caption{Comparação experimental no Problema 33 ($10$ execuções, orçamento de $1{.}000$ avaliações).}
+\label{tab:p33_resumo}
+\scriptsize
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Método} & \textbf{Melhor Fit.} & \textbf{Média $\pm$ DP} & \textbf{Mediana (IQR)} & \textbf{F1 CV} & \textbf{F1 Teste} & \textbf{Genes} & \textbf{Tempo (s)} \\
+\midrule
+\textbf{AG} & 0,8916 & $\mathbf{0{,}8518 \pm 0{,}0224}$ & $\mathbf{0{,}8516}$ (0,0298) & \textbf{0,8587} & 0,5072 & \textbf{41,3} & \textbf{5,65} \\
+Binary PSO & 0,7610 & $0{,}7307 \pm 0{,}0166$ & $0{,}7270$ (0,0243) & 0,7549 & 0,4909 & 144,8 & 17,45 \\
+CLONALG & \textbf{0,8968} & $0{,}8261 \pm 0{,}0345$ & $0{,}8260$ (0,0432) & 0,8358 & \textbf{0,5091} & 57,8 & 5,76 \\
+Baseline (Todos) & 0,4988 & $0{,}4988 \pm 0{,}0000$ & $0{,}4988$ (0,0000) & 0,5488 & 0,3732 & 300,0 & --- \\
+Baseline (Aleatório) & 0,6069 & $0{,}5375 \pm 0{,}0444$ & $0{,}5361$ (0,0567) & 0,5424 & 0,5170 & 29,2 & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.44\textwidth}
+        \includegraphics[width=\textwidth]{figures/11_p33_curva_convergencia.png}
+        \caption{Convergência por avaliações (média $\pm$ DP)}
+        \label{fig:p33_conv}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.54\textwidth}
+        \includegraphics[width=\textwidth]{figures/12_p33_boxplot_comparacao.png}
+        \caption{Distribuição de fitness, genes e F1 no holdout}
+        \label{fig:p33_box}
+    \end{subfigure}
+    \caption{Desempenho comparativo das três meta-heurísticas no Problema 33 ($10$ sementes).}
+    \label{fig:p33_resultados}
+\end{figure}
+
+\section{Parte 2 --- Discussão}
+\textbf{Qualidade e parcimônia.} Todas as meta-heurísticas superaram amplamente os baselines na função objetivo: o AG alcançou a melhor média de fitness ($0{,}8518 \pm 0{,}0224$) e a maior redução de dimensionalidade ($41{,}3$ genes em média, eliminação de $86{,}2\%$ dos atributos), enquanto o CLONALG obteve o maior pico individual ($0{,}8968$ de fitness e $0{,}5091$ de F1 no teste), embora com maior dispersão ($\text{IQR}=0{,}0432$). A taxa de soluções viáveis foi de $100\%$ em todos os métodos graças ao operador \texttt{repair}.
+
+\textbf{Comportamento do Binary PSO e esforço computacional.} O Binary PSO convergiu para subconjuntos bem maiores ($144{,}8$ genes, fitness médio $0{,}7307$). Na formulação sigmoide canônica, velocidades próximas de zero geram probabilidade $S(0)=0{,}5$, mantendo cerca de metade dos genes ativos. Como consequência direta da maior dimensionalidade avaliada no $k$-NN, o tempo médio do Binary PSO ($17{,}45\text{ s}$) foi cerca de três vezes superior ao do AG ($5{,}65\text{ s}$) e do CLONALG ($5{,}76\text{ s}$) para o mesmo orçamento de $1{.}000$ avaliações.
+
+\textbf{Generalização no teste holdout e limitações.} Embora todas as máscaras otimizadas tenham superado o uso dos $300$ genes no teste reservado ($0{,}4909$--$0{,}5091$ contra $0{,}3732$ de F1 Macro), observa-se queda expressiva entre a CV de desenvolvimento ($0{,}75$--$0{,}86$) e o teste holdout ($0{,}49$--$0{,}51$). Esse fenômeno caracteriza \textit{overfitting} de seleção (\textit{wrapper overfitting}): com apenas $80$ amostras de desenvolvimento e $300$ variáveis candidatas, a busca encontra combinações que se ajustam às dobras da CV. Como melhorias futuras, destacam-se o uso de funções de transferência em forma de V no Binary PSO para favorecer esparsidade e o aumento do coeficiente $\alpha$ ou validação cruzada repetida.
+
+\section{Conclusão}
+Na \textbf{Parte~1}, o protocolo agrupado por artista e os pipelines evitaram vazamento, refletindo a generalização para artistas inéditos; o Random Forest foi o melhor ($81{,}86\%$ de acurácia no teste), e ficou evidente que o escalonamento é indispensável para $k$-NN e SVM. Na \textbf{Parte~2}, as três meta-heurísticas implementadas do zero resolveram o Problema~33 sob protocolo unificado, reduzindo drasticamente a dimensionalidade frente aos $300$ genes originais; o AG destacou-se pelo equilíbrio entre fitness médio ($0{,}8518$) e parcimônia ($41{,}3$ genes), o CLONALG atingiu o maior pico individual ($0{,}8968$) e o Binary PSO evidenciou a tendência da sigmoide canônica a reter cerca de metade dos bits. Código, instruções de reprodução e sementes: \url{https://github.com/dannielvh/Trabalho-Final-IA}, no \texttt{README.md}.
+
+\begin{thebibliography}{12}
 \footnotesize
 \bibitem{pandya2022spotify} M.~Pandya, ``Spotify 114k Tracks Dataset,'' \emph{Kaggle}, 2022. \url{https://www.kaggle.com/datasets/maharshipandya/spotify-tracks-dataset}.
 \bibitem{breiman2001random} L.~Breiman, ``Random Forests,'' \emph{Machine Learning}, vol.~45, no.~1, pp.~5--32, 2001.
@@ -229,6 +296,10 @@ O protocolo agrupado por artista e os pipelines evitaram vazamento, e as métric
 \bibitem{cover1967nearest} T.~Cover and P.~Hart, ``Nearest neighbor pattern classification,'' \emph{IEEE Trans. Inf. Theory}, vol.~13, no.~1, pp.~21--27, 1967.
 \bibitem{quinlan1986induction} J.~R.~Quinlan, ``Induction of decision trees,'' \emph{Machine Learning}, vol.~1, no.~1, pp.~81--106, 1986.
 \bibitem{pedregosa2011scikit} F.~Pedregosa \emph{et~al.}, ``Scikit-learn: Machine learning in Python,'' \emph{JMLR}, vol.~12, pp.~2825--2830, 2011.
+\bibitem{goldberg1989genetic} D.~E.~Goldberg, \emph{Genetic Algorithms in Search, Optimization, and Machine Learning}. Addison-Wesley, 1989.
+\bibitem{kennedy1997discrete} J.~Kennedy and R.~C.~Eberhart, ``A discrete binary version of the particle swarm algorithm,'' in \emph{Proc. IEEE Int. Conf. Syst., Man, Cybern.}, pp.~4104--4108, 1997.
+\bibitem{clerc2002particle} M.~Clerc and J.~Kennedy, ``The particle swarm --- explosion, stability, and convergence in a multidimensional complex space,'' \emph{IEEE Trans. Evol. Comput.}, vol.~6, no.~1, pp.~58--73, 2002.
+\bibitem{decastro2002learning} L.~N.~de Castro and F.~J.~Von Zuben, ``Learning and optimization using the clonal selection principle,'' \emph{IEEE Trans. Evol. Comput.}, vol.~6, no.~3, pp.~239--251, 2002.
 \end{thebibliography}
 
 \end{document}
