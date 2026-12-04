@@ -13,7 +13,7 @@ import os
 import numpy as np
 
 # Adiciona o diretório raiz ao path para importar src
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from src.optimization.problem import GeneSelectionProblem
 from src.optimization.genetic import GeneticAlgorithm, GAResult

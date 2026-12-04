@@ -12,7 +12,7 @@ import sys
 import os
 import numpy as np
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from src.optimization.problem import GeneSelectionProblem
 from src.optimization.immune import CLONALG, CLONALGResult

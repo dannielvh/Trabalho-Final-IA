@@ -13,7 +13,7 @@ Protocolo experimental (Seção 5 e Apêndice B do Edital):
 - Mínimo de 10 execuções independentes por algoritmo com sementes registradas.
 - Comparação com dois baselines de referência (Todos os Genes e Solução Aleatória Viável).
 - Geração automática de tabelas (CSV e Markdown) e gráficos (curvas de convergência por
-  avaliações e boxplots comparativos) em src/results/tables/ e src/results/figures/.
+  avaliações e boxplots comparativos) em results/tables/ e results/figures/.
 """
 
 import argparse
@@ -327,7 +327,7 @@ def run_experiment(
         seeds = DEFAULT_SEEDS
 
     if output_dir is None:
-        output_dir = Path(__file__).resolve().parent.parent / "results"
+        output_dir = Path(__file__).resolve().parents[2] / "results"
 
     tables_dir = output_dir / "tables"
     figures_dir = output_dir / "figures"

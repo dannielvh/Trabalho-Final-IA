@@ -3,13 +3,13 @@ Ponto de entrada da Parte 1 (Aprendizado Supervisionado e Ensembles).
 
 Executa, de forma reprodutível:
   1. Carregamento, limpeza e filtragem da base Spotify 114k Tracks (Kaggle).
-  2. Análise Exploratória de Dados (EDA) em src/results/figures/.
+  2. Análise Exploratória de Dados (EDA) em results/figures/.
   3. Preparo de dados em Pipeline sem vazamento (data leakage).
   4. Particionamento StratifiedGroupKFold por artista.
   5. Investigação de hiperparâmetros dos cinco modelos obrigatórios.
   6. Validação cruzada de 5 dobras no conjunto de desenvolvimento.
   7. Avaliação final no teste holdout independente (20%).
-  8. Tabelas em src/results/tables/ e gráficos em src/results/figures/.
+  8. Tabelas em results/tables/ e gráficos em results/figures/.
 """
 
 import warnings
@@ -42,7 +42,7 @@ plt.style.use('seaborn-v0_8-whitegrid' if 'seaborn-v0_8-whitegrid' in plt.style.
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 DATA_PATH = ROOT_DIR / 'data' / 'raw' / 'dataset.csv'
-RESULTS_DIR = ROOT_DIR / 'src' / 'results'
+RESULTS_DIR = ROOT_DIR / 'results'
 FIGURES_DIR = RESULTS_DIR / 'figures'
 TABLES_DIR = RESULTS_DIR / 'tables'
 
@@ -108,7 +108,7 @@ def main() -> None:
     print("\n[4/7] Executando investigação de hiperparâmetros (requisitos Seção 3.4 do edital)...")
     df_estudo = run_hyperparameter_search(X_train, y_train, groups_train, preprocessor)
     df_estudo.to_csv(TABLES_DIR / 'hiperparametros_busca.csv', index=False)
-    print("  * Estudo de hiperparâmetros salvo em src/results/tables/hiperparametros_busca.csv.")
+    print("  * Estudo de hiperparâmetros salvo em results/tables/hiperparametros_busca.csv.")
 
     # ============================================================
     # 6. MODELOS FINAIS: VALIDAÇÃO CRUZADA DE 5 DOBRAS
@@ -117,7 +117,7 @@ def main() -> None:
     modelos_finais = build_final_models()
     df_cv = evaluate_cross_validation(modelos_finais, X_train, y_train, groups_train, preprocessor)
     df_cv.to_csv(TABLES_DIR / 'resultados_cv.csv', index=False)
-    print("  * Tabela de Validação Cruzada salva em src/results/tables/resultados_cv.csv.")
+    print("  * Tabela de Validação Cruzada salva em results/tables/resultados_cv.csv.")
 
     # ============================================================
     # 7. AVALIAÇÃO FINAL NO CONJUNTO DE TESTE HOLDOUT
@@ -129,8 +129,8 @@ def main() -> None:
         preprocessor, classes_labels, str(FIGURES_DIR),
     )
     df_teste.to_csv(TABLES_DIR / 'resultados_teste.csv', index=False)
-    print("  * Tabela de Teste salva em src/results/tables/resultados_teste.csv.")
-    print("  * Matrizes de confusão salvas em src/results/figures/cm_*.png.")
+    print("  * Tabela de Teste salva em results/tables/resultados_teste.csv.")
+    print("  * Matrizes de confusão salvas em results/figures/cm_*.png.")
 
     # ============================================================
     # 8. GRÁFICOS COMPARATIVOS DE DESEMPENHO

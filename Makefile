@@ -10,15 +10,15 @@ part2:
 	python -B src/optimization/experiment.py --max-evals 1000 --n-seeds 10
 
 test:
-	python -B src/tests/test_problem.py
-	python -B src/tests/test_genetic.py
-	python -B src/tests/test_swarm.py
-	python -B src/tests/test_immune.py
-	python -B src/tests/test_experiment.py
+	python -B tests/test_problem.py
+	python -B tests/test_genetic.py
+	python -B tests/test_swarm.py
+	python -B tests/test_immune.py
+	python -B tests/test_experiment.py
 
 report:
-	cd src/reports && pdflatex relatorio.tex && pdflatex relatorio.tex
+	cd reports && pdflatex relatorio.tex && pdflatex relatorio.tex
 
 clean:
 	find src -name '__pycache__' -type d -exec rm -rf {} +
-	rm -f src/reports/*.aux src/reports/*.log src/reports/*.out
+	rm -f reports/*.aux reports/*.log reports/*.out

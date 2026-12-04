@@ -86,7 +86,7 @@ def plot_eda(df: pd.DataFrame, output_dir: str) -> None:
     plt.savefig(os.path.join(output_dir, '04_distribuicoes_densidade_kde.png'), dpi=300)
     plt.close()
 
-    print("  * Figuras de EDA salvas com sucesso em src/results/figures/.")
+    print("  * Figuras de EDA salvas com sucesso em results/figures/.")
 
 
 def build_holdout_split(X, y, groups, random_state: int = RANDOM_STATE) -> dict:

@@ -24,7 +24,7 @@ Este projeto divide-se em duas investigações computacionais complementares:
 
 ## Parte 1 – Aprendizado Supervisionado e Ensembles
 
-A implementação completa está em `src/supervised/` (`preprocess.py`, `evaluate.py` e `train_models.py`). O script `train_models.py` executa de forma reprodutível todas as etapas de exploração, pré-processamento, validação cruzada, avaliação em teste reservado e exportação de resultados, salvando os gráficos em `src/results/figures/` e as tabelas em `src/results/tables/`.
+A implementação completa está em `src/supervised/` (`preprocess.py`, `evaluate.py` e `train_models.py`). O script `train_models.py` executa de forma reprodutível todas as etapas de exploração, pré-processamento, validação cruzada, avaliação em teste reservado e exportação de resultados, salvando os gráficos em `results/figures/` e as tabelas em `results/tables/`.
 
 ### 1. Base de Dados
 
@@ -53,11 +53,11 @@ A implementação completa está em `src/supervised/` (`preprocess.py`, `evaluat
 
 ### 2. Análise Exploratória (EDA)
 
-Executada previamente à modelagem, gerando figuras em `src/results/figures/`:
-* `src/results/figures/01_target_distribuicao.png`: Gráfico de barras com a distribuição das 6 classes (heavy-metal: 19,5%, techno: 18,9%, sleep: 18,8%, classical: 16,2%, hip-hop: 14,5%, country: 12,0%).
-* `src/results/figures/02_correlacao_heatmap.png`: Matriz de correlação de Pearson entre as 10 variáveis contínuas (destacando correlação positiva entre `energy` e `loudness` de +0,81 e correlação negativa entre `energy` e `acousticness` de -0,79).
-* `src/results/figures/03_boxplot_caracteristicas_sonoras.png`: Boxplots das 6 principais características sonoras por gênero.
-* `src/results/figures/04_distribuicoes_densidade_kde.png`: Curvas de densidade de probabilidade (KDE) evidenciando a discriminação entre classes polares (ex.: `sleep`/`classical` vs `heavy-metal`/`techno`).
+Executada previamente à modelagem, gerando figuras em `results/figures/`:
+* `results/figures/01_target_distribuicao.png`: Gráfico de barras com a distribuição das 6 classes (heavy-metal: 19,5%, techno: 18,9%, sleep: 18,8%, classical: 16,2%, hip-hop: 14,5%, country: 12,0%).
+* `results/figures/02_correlacao_heatmap.png`: Matriz de correlação de Pearson entre as 10 variáveis contínuas (destacando correlação positiva entre `energy` e `loudness` de +0,81 e correlação negativa entre `energy` e `acousticness` de -0,79).
+* `results/figures/03_boxplot_caracteristicas_sonoras.png`: Boxplots das 6 principais características sonoras por gênero.
+* `results/figures/04_distribuicoes_densidade_kde.png`: Curvas de densidade de probabilidade (KDE) evidenciando a discriminação entre classes polares (ex.: `sleep`/`classical` vs `heavy-metal`/`techno`).
 
 ### 3. Preparo dos Dados e Protocolo de Validação
 
@@ -125,10 +125,10 @@ Executada previamente à modelagem, gerando figuras em `src/results/figures/`:
 | AdaBoost | 0,7294 | 0,7178 | 0,7159 | 0,7113 |
 
 **Figuras de Avaliação Geradas:**
-* `src/results/figures/06_comparacao_modelos_cv.png`: Gráfico de barras com barras de erro do F1-Macro na validação cruzada.
-* `src/results/figures/07_comparacao_modelos_teste.png`: Gráfico comparativo de todas as métricas no teste final.
-* `src/results/figures/cm_arvore_de_decisao.png`, `src/results/figures/cm_knn.png`, `src/results/figures/cm_svm.png`, `src/results/figures/cm_random_forest.png`, `src/results/figures/cm_adaboost.png`: Matrizes de confusão normalizadas para cada classificador.
-* `src/results/tables/hiperparametros_busca.csv`: Registro completo do grid search de parâmetros.
+* `results/figures/06_comparacao_modelos_cv.png`: Gráfico de barras com barras de erro do F1-Macro na validação cruzada.
+* `results/figures/07_comparacao_modelos_teste.png`: Gráfico comparativo de todas as métricas no teste final.
+* `results/figures/cm_arvore_de_decisao.png`, `results/figures/cm_knn.png`, `results/figures/cm_svm.png`, `results/figures/cm_random_forest.png`, `results/figures/cm_adaboost.png`: Matrizes de confusão normalizadas para cada classificador.
+* `results/tables/hiperparametros_busca.csv`: Registro completo do grid search de parâmetros.
 
 ---
 
@@ -245,45 +245,45 @@ Trabalho-Final-IA/
 │   │   ├── evaluate.py                      # EDA, CV, holdout, métricas e gráficos
 │   │   └── train_models.py                  # Ponto de entrada da Parte 1
 │   │
-│   ├── optimization/                        # Parte 2: Computação Natural (Problema 33)
-│   │   ├── __init__.py
-│   │   ├── problem.py                       # Instância sintética, avaliador e reparo
-│   │   ├── genetic.py                       # Algoritmo Genético do zero
-│   │   ├── swarm.py                         # Binary PSO do zero
-│   │   ├── immune.py                        # CLONALG do zero
-│   │   └── experiment.py                    # Comparação das 10 sementes e métricas
-│   │
-│   ├── results/
-│   │   ├── figures/                         # Gráficos gerados (Partes 1 e 2)
-│   │   │   ├── 01_target_distribuicao.png
-│   │   │   ├── 02_correlacao_heatmap.png
-│   │   │   ├── 03_boxplot_caracteristicas_sonoras.png
-│   │   │   ├── 04_distribuicoes_densidade_kde.png
-│   │   │   ├── 06_comparacao_modelos_cv.png
-│   │   │   ├── 07_comparacao_modelos_teste.png
-│   │   │   ├── 10_arvore_decisao.png        # Visualização da árvore (níveis 1..3)
-│   │   │   ├── cm_*.png                     # Matrizes de confusão dos modelos
-│   │   │   ├── curva_convergencia.png       # Convergência das meta-heurísticas
-│   │   │   └── boxplot_fitness_e_genes.png  # Comparação de fitness e genes
-│   │   └── tables/                          # Tabelas em CSV/Markdown
-│   │       ├── resultados_cv.csv            # Métricas médias e desvios do 5-Fold CV
-│   │       ├── resultados_teste.csv         # Métricas no conjunto de teste holdout
-│   │       ├── hiperparametros_busca.csv    # Estudo paramétrico e ablação
-│   │       ├── runs_detalhados.csv          # Execuções individuais do Problema 33
-│   │       ├── resumo_comparativo.csv       # Resumo comparativo dos métodos
-│   │       └── resumo_comparativo.md        # Resumo comparativo em Markdown
-│   │
-│   ├── tests/
-│   │   ├── test_problem.py                  # Testes unitários do avaliador
-│   │   ├── test_genetic.py                  # Testes unitários do Algoritmo Genético
-│   │   ├── test_swarm.py                    # Testes unitários do Binary PSO
-│   │   ├── test_immune.py                   # Testes unitários do CLONALG
-│   │   └── test_experiment.py               # Teste de integração do módulo experimental
-│   │
-│   └── reports/                             # Relatório Técnico (LaTeX e PDF)
-│       ├── relatorio.tex                    # Código-fonte LaTeX (Partes 1 e 2)
-│       ├── relatorio.pdf                    # Relatório técnico compilado
-│       └── figures/                         # Figuras em alta resolução do relatório
+│   └── optimization/                        # Parte 2: Computação Natural (Problema 33)
+│       ├── __init__.py
+│       ├── problem.py                       # Instância sintética, avaliador e reparo
+│       ├── genetic.py                       # Algoritmo Genético do zero
+│       ├── swarm.py                         # Binary PSO do zero
+│       ├── immune.py                        # CLONALG do zero
+│       └── experiment.py                    # Comparação das 10 sementes e métricas
+│
+├── results/
+│   ├── figures/                             # Gráficos gerados (Partes 1 e 2)
+│   │   ├── 01_target_distribuicao.png
+│   │   ├── 02_correlacao_heatmap.png
+│   │   ├── 03_boxplot_caracteristicas_sonoras.png
+│   │   ├── 04_distribuicoes_densidade_kde.png
+│   │   ├── 06_comparacao_modelos_cv.png
+│   │   ├── 07_comparacao_modelos_teste.png
+│   │   ├── 10_arvore_decisao.png            # Visualização da árvore (níveis 1..3)
+│   │   ├── cm_*.png                         # Matrizes de confusão dos modelos
+│   │   ├── curva_convergencia.png           # Convergência das meta-heurísticas
+│   │   └── boxplot_fitness_e_genes.png      # Comparação de fitness e genes
+│   └── tables/                              # Tabelas em CSV/Markdown
+│       ├── resultados_cv.csv                # Métricas médias e desvios do 5-Fold CV
+│       ├── resultados_teste.csv             # Métricas no conjunto de teste holdout
+│       ├── hiperparametros_busca.csv        # Estudo paramétrico e ablação
+│       ├── runs_detalhados.csv              # Execuções individuais do Problema 33
+│       ├── resumo_comparativo.csv           # Resumo comparativo dos métodos
+│       └── resumo_comparativo.md            # Resumo comparativo em Markdown
+│
+├── tests/
+│   ├── test_problem.py                      # Testes unitários do avaliador
+│   ├── test_genetic.py                      # Testes unitários do Algoritmo Genético
+│   ├── test_swarm.py                        # Testes unitários do Binary PSO
+│   ├── test_immune.py                       # Testes unitários do CLONALG
+│   └── test_experiment.py                   # Teste de integração do módulo experimental
+│
+└── reports/                                 # Relatório Técnico (LaTeX e PDF)
+    ├── relatorio.tex                        # Código-fonte LaTeX (Partes 1 e 2)
+    ├── relatorio.pdf                        # Relatório técnico compilado
+    └── figures/                             # Figuras em alta resolução do relatório
 ```
 
 ---
@@ -310,7 +310,7 @@ pip install -r requirements.txt
 ```
 
 ### Executar a Parte 1 (Aprendizado Supervisionado)
-Roda a EDA, o preparo dos dados sem vazamento, a validação cruzada (5-fold) e a avaliação dos 5 modelos no teste holdout, salvando os gráficos em `src/results/figures/` e as tabelas em `src/results/tables/`:
+Roda a EDA, o preparo dos dados sem vazamento, a validação cruzada (5-fold) e a avaliação dos 5 modelos no teste holdout, salvando os gráficos em `results/figures/` e as tabelas em `results/tables/`:
 ```bash
 source .venv/bin/activate
 python -m src.supervised.train_models
@@ -318,13 +318,13 @@ python -m src.supervised.train_models
 O mesmo comando está disponível via `make part1`.
 
 ### Compilar o Relatório Técnico em LaTeX
-O relatório completo (Partes 1 e 2) está em `src/reports/`. Em Windows com MiKTeX/TeX Live, rode duas passadas para resolver referências e citações:
+O relatório completo (Partes 1 e 2) está em `reports/`. Em Windows com MiKTeX/TeX Live, rode duas passadas para resolver referências e citações:
 ```bash
-cd src/reports
+cd reports
 pdflatex relatorio.tex
 pdflatex relatorio.tex
 ```
-Alternativamente, com Tectonic: `tectonic relatorio.tex`. O documento resultante será gerado em `src/reports/relatorio.pdf`.
+Alternativamente, com Tectonic: `tectonic relatorio.tex`. O documento resultante será gerado em `reports/relatorio.pdf`.
 
 ### Executar as Demonstrações do Problema 33
 Executa cada algoritmo na instância oficial de 300 genes, comparando o resultado obtido contra os baselines de referência:
@@ -340,7 +340,7 @@ python -B src/optimization/immune.py
 ```
 
 ### Executar o Protocolo Experimental Completo (10 Sementes)
-Roda AG, Binary PSO e CLONALG com 10 sementes registradas (`101..110`) e orçamento comum de 1.000 avaliações, salvando tabelas (`.csv`/`.md`) em `src/results/tables/` e gráficos (`.png`) em `src/results/figures/`:
+Roda AG, Binary PSO e CLONALG com 10 sementes registradas (`101..110`) e orçamento comum de 1.000 avaliações, salvando tabelas (`.csv`/`.md`) em `results/tables/` e gráficos (`.png`) em `results/figures/`:
 ```bash
 python -B src/optimization/experiment.py --max-evals 1000 --n-seeds 10
 ```
@@ -349,15 +349,15 @@ O mesmo comando está disponível via `make part2`.
 ### Executar os Testes Unitários do Problema 33
 Para rodar os testes unitários sem gerar pastas de cache `__pycache__`:
 ```bash
-python -B src/tests/test_problem.py
-python -B src/tests/test_genetic.py
-python -B src/tests/test_swarm.py
-python -B src/tests/test_immune.py
-python -B src/tests/test_experiment.py
+python -B tests/test_problem.py
+python -B tests/test_genetic.py
+python -B tests/test_swarm.py
+python -B tests/test_immune.py
+python -B tests/test_experiment.py
 ```
 Todos os testes podem ser executados de uma vez com `make test`.
 
 ### Como recriar tabelas e figuras
-- `python -m src.supervised.train_models` recria as figuras `src/results/figures/01..07`, `10_arvore_decisao.png` e `cm_*.png`, além das tabelas `src/results/tables/resultados_cv.csv`, `resultados_teste.csv` e `hiperparametros_busca.csv`.
-- `python -B src/optimization/experiment.py --max-evals 1000 --n-seeds 10` recria `src/results/figures/curva_convergencia.png`, `src/results/figures/boxplot_fitness_e_genes.png`, `src/results/tables/runs_detalhados.csv`, `resumo_comparativo.csv` e `resumo_comparativo.md`.
-- `cd src/reports && pdflatex relatorio.tex` (duas vezes) recria `src/reports/relatorio.pdf`.
+- `python -m src.supervised.train_models` recria as figuras `results/figures/01..07`, `10_arvore_decisao.png` e `cm_*.png`, além das tabelas `results/tables/resultados_cv.csv`, `resultados_teste.csv` e `hiperparametros_busca.csv`.
+- `python -B src/optimization/experiment.py --max-evals 1000 --n-seeds 10` recria `results/figures/curva_convergencia.png`, `results/figures/boxplot_fitness_e_genes.png`, `results/tables/runs_detalhados.csv`, `resumo_comparativo.csv` e `resumo_comparativo.md`.
+- `cd reports && pdflatex relatorio.tex` (duas vezes) recria `reports/relatorio.pdf`.
