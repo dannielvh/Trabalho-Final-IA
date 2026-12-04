@@ -19,3 +19,10 @@ env/
 
 .venv/
 pdf_text.txt
+
+# Artefatos temporários do LaTeX
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz

@@ -63,7 +63,7 @@ Executada previamente à modelagem, gerando figuras em `Aprendizado Supervisiona
 
 * **Atributos Utilizados (14 features):**
   * *Numéricos contínuos (10):* `danceability`, `energy`, `loudness`, `speechiness`, `acousticness`, `instrumentalness`, `liveness`, `valence`, `tempo`, `duration_ms`.
-  * *Categóricos nominais/ordinais (2):* `key` (tom musical, 0..11) e `time_signature` (compasso, 3..7).
+  * *Categóricos nominais/ordinais (2):* `key` (tom musical, 0..11) e `time_signature` (compasso; 5 valores presentes: 0, 1, 3, 4 e 5).
   * *Binários (2):* `mode` (escala maior/menor) e `explicit` (conteúdo explícito).
 * **Pipeline e ColumnTransformer (Zero Data Leakage):**
   * `StandardScaler` aplicado aos atributos numéricos.
@@ -81,7 +81,7 @@ Executada previamente à modelagem, gerando figuras em `Aprendizado Supervisiona
    * Configuração ótima: `criterion='entropy', max_depth=10`.
 2. **KNN (`KNeighborsClassifier`):**
    * Investigação de valores de $k \in \{3, 5, 7, 11, 15, 21\}$ e influência do escalonamento de features.
-   * *Demonstração empírica da sensibilidade ao escalonamento:* sem `StandardScaler`, a acurácia do KNN cai de **75,7% para 31,9%**, pois atributos com escalas altas como `duration_ms` distorcem a métrica de distância euclidiana.
+   * *Demonstração empírica da sensibilidade ao escalonamento:* sem `StandardScaler`, a acurácia do KNN ($k=11$) cai de **77,08% para 35,36%**, pois atributos com escalas altas como `duration_ms` distorcem a métrica de distância euclidiana.
    * Configuração ótima: $k=11$, ponderação por distância (`weights='distance'`).
 3. **SVM (`SVC`):**
    * Investigação de kernel (RBF vs Linear) e regularização $C \in \{0.5, 1.0, 3.4\}$.
@@ -100,17 +100,17 @@ Executada previamente à modelagem, gerando figuras em `Aprendizado Supervisiona
 
 ### 5. Resultados Experimentais
 
-**Validação Cruzada (5-Fold Stratified Group CV no Treino, média ± desvio padrão):**
+**Validação Cruzada (5-Fold Stratified Group CV no Treino, com as mesmas configurações finais do teste, média ± desvio padrão):**
 
 | Modelo | Acurácia | Precisão Macro | Revocação Macro | F1 Macro |
 |---|---|---|---|---|
 | Baseline (mais frequente) | 0,1952 ± 0,0006 | 0,0325 ± 0,0001 | 0,1667 ± 0,0000 | 0,0544 ± 0,0001 |
 | Baseline (aleatório) | 0,1737 ± 0,0004 | 0,1686 ± 0,0004 | 0,1689 ± 0,0004 | 0,1687 ± 0,0004 |
-| Árvore de Decisão | 0,7428 ± 0,0182 | 0,7350 ± 0,0149 | 0,7322 ± 0,0158 | 0,7303 ± 0,0149 |
-| KNN | 0,7574 ± 0,0192 | 0,7599 ± 0,0189 | 0,7498 ± 0,0174 | 0,7487 ± 0,0172 |
-| SVM (Kernel RBF) | 0,8268 ± 0,0114 | 0,8229 ± 0,0086 | 0,8199 ± 0,0101 | 0,8181 ± 0,0102 |
-| **Random Forest** | **0,8466 ± 0,0229** | **0,8424 ± 0,0209** | **0,8417 ± 0,0189** | **0,8389 ± 0,0207** |
-| AdaBoost | 0,7292 ± 0,0208 | 0,7269 ± 0,0157 | 0,7154 ± 0,0137 | 0,7126 ± 0,0153 |
+| Árvore de Decisão | 0,7651 ± 0,0275 | 0,7602 ± 0,0272 | 0,7581 ± 0,0263 | 0,7550 ± 0,0272 |
+| KNN | 0,7758 ± 0,0181 | 0,7763 ± 0,0161 | 0,7679 ± 0,0169 | 0,7666 ± 0,0157 |
+| SVM (Kernel RBF) | 0,8290 ± 0,0112 | 0,8236 ± 0,0106 | 0,8220 ± 0,0108 | 0,8203 ± 0,0108 |
+| **Random Forest** | **0,8462 ± 0,0240** | **0,8421 ± 0,0219** | **0,8412 ± 0,0200** | **0,8386 ± 0,0218** |
+| AdaBoost | 0,7701 ± 0,0202 | 0,7615 ± 0,0212 | 0,7533 ± 0,0185 | 0,7527 ± 0,0189 |
 
 **Avaliação Final no Conjunto de Teste Reservado (Holdout 20%):**
 
@@ -181,7 +181,7 @@ Conforme autorizado pelo Apêndice A e B do edital (*"instâncias sintéticas pe
    * **Recombinação (Crossover):** Cruzamento Uniforme (ou 2 Pontos configurável) com taxa $p_c = 0.80$.
    * **Mutação:** *Bit-flip* independente por gene com taxa adaptada à dimensionalidade $p_m = 1/D \approx 0.0033$, seguido de garantia de viabilidade via operador de reparo.
    * **Elitismo e Substituição:** Substituição geracional preservando diretamente os $k_{\text{elite}} = 2$ melhores indivíduos para a próxima geração.
-   * **Controle de Orçamento:** Interrupção estrita assim que o número de avaliações atinge `max_evaluations` (ex.: 1.000 a 1.500 chamadas).
+   * **Controle de Orçamento:** Interrupção estrita assim que o número de avaliações atinge `max_evaluations` (1.000 chamadas nas execuções reportadas).
    * **Rastreamento:** Armazena histórico completo de convergência por geração (avaliações, melhor fitness, média populacional, F1-score e quantidade de genes selecionados) encapsulado na classe `GAResult`.
 2. **Inteligência de Enxame — Binary PSO (`src/swarm.py`):**
    * **Codificação:** Cada partícula $i$ possui posição binária $x_i \in \{0, 1\}^D$ e velocidade contínua $v_i \in [-V_{\max}, V_{\max}]^D$, onde $D = 300$.
@@ -206,8 +206,8 @@ Conforme autorizado pelo Apêndice A e B do edital (*"instâncias sintéticas pe
    * **Controle de Orçamento e Rastreamento:** Respeito estrito a `max_evaluations` e retorno estruturado via `CLONALGResult`.
 
 ### 5. Protocolo Experimental e Comparação
-* **Orçamento Comum de Avaliações:** Cada método possui um teto rigoroso de avaliações da função objetivo (ex.: 1.500 avaliações de fitness por execução).
-* **Repetições Independentes:** 10 execuções por método com sementes pseudoaleatórias registradas (`seed_1, ..., seed_10`).
+* **Orçamento Comum de Avaliações:** Cada método possui um teto rigoroso de 1.000 avaliações da função objetivo por execução.
+* **Repetições Independentes:** 10 execuções por método com sementes pseudoaleatórias registradas (`101, ..., 110`).
 * **Métricas Coletadas:** Melhor fitness, média, desvio-padrão, mediana, intervalo interquartil (IQR), quantidade média de genes selecionados, F1-Score final e tempo de execução.
 * **Baselines de Referência:**
   1. *Todos os genes:* classificação usando todos os 300 genes (sem seleção).
@@ -224,6 +224,7 @@ Trabalho-Final-IA/
 ├── setup.sh                                 # Script de configuração automática do ambiente
 ├── .gitignore                               # Arquivos ignorados pelo Git
 ├── EC_IA_Trabalho_02_2026_FINAL (1).pdf     # Enunciado oficial
+├── relatorio_supervisionado.pdf             # Cópia compilada do relatório (raiz)
 │
 ├── Aprendizado Supervisionado/              # Parte 1: Supervisionado e Ensembles
 │   ├── analise.py                           # EDA + preparo + 5 modelos + gráficos
@@ -241,9 +242,9 @@ Trabalho-Final-IA/
 │       ├── resultados_teste.csv             # Métricas no conjunto de teste holdout
 │       └── hiperparametros_busca.csv        # Estudo paramétrico e ablação
 │
-├── reports/                                 # Relatórios Técnicos em LaTeX e PDF
-│   ├── relatorio_supervisionado.tex         # Código-fonte LaTeX da Parte 1
-│   ├── relatorio_supervisionado.pdf         # Relatório técnico compilado (5 páginas)
+├── reports/                                 # Relatório Técnico (LaTeX e PDF)
+│   ├── relatorio_supervisionado.tex         # Código-fonte LaTeX (Partes 1 e 2)
+│   ├── relatorio_supervisionado.pdf         # Relatório técnico compilado (9 páginas)
 │   └── figures/                             # Figuras em alta resolução do relatório
 │
 ├── Problema 33 - Seleção de Genes/          # Parte 2: Computação Natural
@@ -290,17 +291,14 @@ source .venv/bin/activate
 python "Aprendizado Supervisionado/analise.py"
 ```
 
-### Compilar o Relatório Técnico em LaTeX (Parte 1)
-O relatório técnico detalhado da Parte 1 está pronto para compilação em `reports/`:
+### Compilar o Relatório Técnico em LaTeX
+O relatório completo (Partes 1 e 2) está em `reports/`. Em Windows com MiKTeX/TeX Live, rode duas passadas para resolver referências e citações:
 ```bash
 cd reports
-# Utilizando o compilador Tectonic (já instalado):
-~/.local/bin/tectonic relatorio_supervisionado.tex
-
-# Ou alternativamente com pdflatex (TeX Live):
-# pdflatex relatorio_supervisionado.tex
+pdflatex relatorio_supervisionado.tex
+pdflatex relatorio_supervisionado.tex
 ```
-O documento resultante será gerado em `reports/relatorio_supervisionado.pdf`.
+Alternativamente, com Tectonic: `tectonic relatorio_supervisionado.tex`. O documento resultante será gerado em `reports/relatorio_supervisionado.pdf`.
 
 ### Executar as Demonstrações do Problema 33
 Executa cada algoritmo na instância oficial de 300 genes, comparando o resultado obtido contra os baselines de referência:

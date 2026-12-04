@@ -318,19 +318,9 @@ def main():
     # ============================================================
     print("\n[5/7] Avaliando os Modelos Finais em Validação Cruzada (5-Fold CV no Treino)...")
 
-    # Modelos calibrados com base na investigação
-    modelos_cv = {
-        'Baseline (mais frequente)': DummyClassifier(strategy='most_frequent'),
-        'Baseline (aleatório)': DummyClassifier(strategy='stratified', random_state=RANDOM_STATE),
-        'Árvore de Decisão': DecisionTreeClassifier(random_state=RANDOM_STATE),
-        'KNN': KNeighborsClassifier(),
-        'SVM': SVC(random_state=RANDOM_STATE),
-        'Random Forest': RandomForestClassifier(random_state=RANDOM_STATE, n_jobs=-1),
-        'AdaBoost': AdaBoostClassifier(random_state=RANDOM_STATE)
-    }
-
-    # Modelos ajustados para o teste final
-    modelos_teste = {
+    # Modelos finais calibrados com base na investigação de hiperparâmetros.
+    # A MESMA configuração é usada na validação cruzada e no teste holdout.
+    modelos_finais = {
         'Baseline (mais frequente)': DummyClassifier(strategy='most_frequent'),
         'Baseline (aleatório)': DummyClassifier(strategy='stratified', random_state=RANDOM_STATE),
         'Árvore de Decisão': DecisionTreeClassifier(max_depth=10, criterion='entropy', random_state=RANDOM_STATE),
@@ -343,7 +333,7 @@ def main():
     scoring_cv = ['accuracy', 'precision_macro', 'recall_macro', 'f1_macro']
     cv_registros = []
 
-    for nome, clf in modelos_cv.items():
+    for nome, clf in modelos_finais.items():
         pipe = Pipeline([('prep', preprocessor), ('clf', clf)])
         scores = cross_validate(
             pipe, X_train, y_train, groups=groups_train, cv=inner_sgkf,
@@ -374,7 +364,7 @@ def main():
     teste_registros = []
     classes_labels = sorted(y.unique())
 
-    for nome, clf in modelos_teste.items():
+    for nome, clf in modelos_finais.items():
         pipe = Pipeline([('prep', preprocessor), ('clf', clf)])
         pipe.fit(X_train, y_train)
         y_pred = pipe.predict(X_test)
