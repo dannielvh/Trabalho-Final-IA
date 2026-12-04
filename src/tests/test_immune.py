@@ -12,10 +12,10 @@ import sys
 import os
 import numpy as np
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
-from src.problem import GeneSelectionProblem
-from src.immune import CLONALG, CLONALGResult
+from src.optimization.problem import GeneSelectionProblem
+from src.optimization.immune import CLONALG, CLONALGResult
 
 
 def test_immune_initialization():

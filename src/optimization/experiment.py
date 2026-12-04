@@ -2,9 +2,9 @@
 Módulo Experimental Comparativo para o Problema 33 (Parte 2 e Parte 3 do Edital).
 
 Executa os três algoritmos meta-heurísticos implementados do zero:
-  1. Algoritmo Genético (AG) — src/genetic.py
-  2. Binary PSO (Enxame)    — src/swarm.py
-  3. CLONALG (Imune)        — src/immune.py
+  1. Algoritmo Genético (AG) — src/optimization/genetic.py
+  2. Binary PSO (Enxame)    — src/optimization/swarm.py
+  3. CLONALG (Imune)        — src/optimization/immune.py
 
 Protocolo experimental (Seção 5 e Apêndice B do Edital):
 - Mesma instância controlada, mesma função objetivo, mesmo Pipeline (StandardScaler + KNN k=3)
@@ -13,7 +13,7 @@ Protocolo experimental (Seção 5 e Apêndice B do Edital):
 - Mínimo de 10 execuções independentes por algoritmo com sementes registradas.
 - Comparação com dois baselines de referência (Todos os Genes e Solução Aleatória Viável).
 - Geração automática de tabelas (CSV e Markdown) e gráficos (curvas de convergência por
-  avaliações e boxplots comparativos) em results/tables/ e results/figures/.
+  avaliações e boxplots comparativos) em src/results/tables/ e src/results/figures/.
 """
 
 import argparse

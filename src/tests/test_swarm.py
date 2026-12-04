@@ -14,10 +14,10 @@ import os
 import numpy as np
 
 # Adiciona o diretório raiz ao path para importar src
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
-from src.problem import GeneSelectionProblem
-from src.swarm import BinaryPSO, Particle, PSOResult
+from src.optimization.problem import GeneSelectionProblem
+from src.optimization.swarm import BinaryPSO, Particle, PSOResult
 
 
 def test_sigmoid_transfer_function():
