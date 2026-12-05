@@ -66,26 +66,26 @@ Nos atributos categóricos e binários o padrão também é claro (Figura~\ref{f
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.95\textwidth]{figures/05_eda_categorica.png}
+    \includegraphics[width=0.80\textwidth]{figures/05_eda_categorica.png}
     \caption{Perfil dos atributos categóricos e binários por gênero. A tabela completa está em \texttt{results/tables/eda\_categorica.csv}.}
     \label{fig:eda_cat}
 \end{figure}
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.80\textwidth]{figures/01_target_distribuicao.png}
+    \includegraphics[width=0.60\textwidth]{figures/01_target_distribuicao.png}
     \caption{Distribuição das classes no conjunto de $5{.}045$ faixas.}
     \label{fig:alvo}
 \end{figure}
 
 \begin{figure}[H]
     \centering
-    \begin{subfigure}[b]{0.47\textwidth}
+    \begin{subfigure}[b]{0.40\textwidth}
         \includegraphics[width=\linewidth]{figures/02_correlacao_heatmap.png}
         \caption{Correlação de Pearson}
     \end{subfigure}
     \hfill
-    \begin{subfigure}[b]{0.50\textwidth}
+    \begin{subfigure}[b]{0.43\textwidth}
         \includegraphics[width=\linewidth]{figures/03_boxplot_caracteristicas_sonoras.png}
         \caption{Características acústicas por gênero}
     \end{subfigure}
@@ -109,7 +109,7 @@ A Árvore de Decisão~\cite{quinlan1986induction} divide o espaço com cortes al
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.98\textwidth]{figures/10_arvore_decisao.png}
+    \includegraphics[width=0.78\textwidth]{figures/10_arvore_decisao.png}
     \caption{Primeiros níveis da Árvore de Decisão (profundidade limitada a 3 para legibilidade).}
     \label{fig:arvore}
 \end{figure}
@@ -196,27 +196,27 @@ Nas matrizes de confusão (Figura~\ref{fig:cm}), \texttt{heavy-metal} e \texttt{
 
 \begin{figure}[H]
     \centering
-    \begin{subfigure}[b]{0.47\textwidth}
+    \begin{subfigure}[b]{0.23\textwidth}
         \includegraphics[width=\linewidth]{figures/cm_arvore_de_decisao.png}
         \caption{Árvore de Decisão (\texttt{entropy, d=10})}
     \end{subfigure}
     \hfill
-    \begin{subfigure}[b]{0.47\textwidth}
+    \begin{subfigure}[b]{0.23\textwidth}
         \includegraphics[width=\linewidth]{figures/cm_knn.png}
         \caption{$k$-NN (\texttt{k=11, distance})}
     \end{subfigure}
     \\[6pt]
-    \begin{subfigure}[b]{0.47\textwidth}
+    \begin{subfigure}[b]{0.23\textwidth}
         \includegraphics[width=\linewidth]{figures/cm_svm.png}
         \caption{SVM (\texttt{RBF, C=3,4})}
     \end{subfigure}
     \hfill
-    \begin{subfigure}[b]{0.47\textwidth}
+    \begin{subfigure}[b]{0.23\textwidth}
         \includegraphics[width=\linewidth]{figures/cm_random_forest.png}
         \caption{Random Forest (\texttt{n=100, d=25})}
     \end{subfigure}
     \\[6pt]
-    \begin{subfigure}[b]{0.47\textwidth}
+    \begin{subfigure}[b]{0.23\textwidth}
         \includegraphics[width=\linewidth]{figures/cm_adaboost.png}
         \caption{AdaBoost (\texttt{d=1, n=100, lr=0,5})}
     \end{subfigure}
@@ -228,7 +228,7 @@ A ROC-AUC macro complementa as métricas por limiar e confirma a mesma ordenaç�
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.70\textwidth]{figures/09_curvas_roc.png}
+    \includegraphics[width=0.52\textwidth]{figures/09_curvas_roc.png}
     \caption{Curvas ROC macro (one-vs-rest) no teste holdout, com a AUC de cada modelo.}
     \label{fig:roc}
 \end{figure}
@@ -242,7 +242,7 @@ O pré-processamento também pesou bastante. No $k$-NN, sem escalonamento \textt
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.72\textwidth]{figures/08_escalonamento_knn.png}
+    \includegraphics[width=0.55\textwidth]{figures/08_escalonamento_knn.png}
     \caption{Impacto do escalonamento no $k$-NN (F1 Macro na validação cruzada em função de $k$).}
     \label{fig:escalonamento}
 \end{figure}
@@ -305,13 +305,13 @@ Todas as execuções dos três métodos consumiram exatamente $1{.}000$ avaliaç
 
 \begin{figure}[H]
     \centering
-    \begin{subfigure}[b]{0.44\textwidth}
+    \begin{subfigure}[b]{0.38\textwidth}
         \includegraphics[width=\linewidth]{figures/11_p33_curva_convergencia.png}
         \caption{Convergência por avaliações (média $\pm$ DP)}
         \label{fig:p33_conv}
     \end{subfigure}
     \hfill
-    \begin{subfigure}[b]{0.54\textwidth}
+    \begin{subfigure}[b]{0.47\textwidth}
         \includegraphics[width=\linewidth]{figures/12_p33_boxplot_comparacao.png}
         \caption{Distribuição de fitness, genes e F1 no holdout}
         \label{fig:p33_box}
@@ -359,7 +359,7 @@ I3 ($N=100$, $D=500$) & AG & $\mathbf{0{,}9070 \pm 0{,}0346}$ & \textbf{60,7} & 
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.72\textwidth]{figures/robustez_instancias.png}
+    \includegraphics[width=0.52\textwidth]{figures/robustez_instancias.png}
     \caption{Fitness médio por método nas três instâncias controladas.}
     \label{fig:p33_robustez}
 \end{figure}
