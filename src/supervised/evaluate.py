@@ -8,24 +8,30 @@ evitar dependência de caminhos absolutos da máquina.
 """
 
 import os
+import re
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 import seaborn as sns
 from sklearn.ensemble import AdaBoostClassifier, RandomForestClassifier
 from sklearn.metrics import (
     ConfusionMatrixDisplay,
     accuracy_score,
+    auc,
     confusion_matrix,
     f1_score,
     precision_score,
     recall_score,
+    roc_auc_score,
+    roc_curve,
 )
 from sklearn.model_selection import StratifiedGroupKFold, cross_validate
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import label_binarize
 from sklearn.svm import SVC
-from sklearn.tree import DecisionTreeClassifier
+from sklearn.tree import DecisionTreeClassifier, export_text, plot_tree
 
 from .preprocess import NUM_COLS, RANDOM_STATE, TARGET_COL, slug
 
@@ -87,6 +93,95 @@ def plot_eda(df: pd.DataFrame, output_dir: str) -> None:
     plt.close()
 
     print("  * Figuras de EDA salvas com sucesso em results/figures/.")
+
+
+def plot_eda_categorical(df: pd.DataFrame, output_dir: str, tables_dir: str) -> None:
+    """EDA dos atributos categóricos/binários: figura interpretável + tabela CSV."""
+    os.makedirs(output_dir, exist_ok=True)
+    os.makedirs(tables_dir, exist_ok=True)
+
+    df = df.copy()
+    df['explicit_num'] = df['explicit'].map({'True': 1, 'False': 0, True: 1, False: 0}).astype(float)
+    df['mode_num'] = df['mode'].astype(float)
+    df['is_4_4'] = (df['time_signature'] == 4).astype(float)
+
+    colunas = ['explicit', 'mode', 'time_signature', 'key']
+    tabelas = {}
+    for col in colunas:
+        ct = pd.crosstab(df[TARGET_COL], df[col], normalize='index') * 100.0
+        ct.index.name = TARGET_COL
+        tabelas[col] = ct
+    with open(os.path.join(tables_dir, 'eda_categorica.csv'), 'w', encoding='utf-8') as f:
+        for col, ct in tabelas.items():
+            f.write(f"# {col} (% dentro de cada gênero)\n")
+            ct.to_csv(f, float_format='%.2f')
+            f.write("\n")
+
+    ordem = df[TARGET_COL].value_counts().index.tolist()
+    fig, axes = plt.subplots(1, 3, figsize=(16, 4.6))
+
+    dados = [
+        ('explicit_num', '% faixas explícitas', '#e76f51'),
+        ('mode_num', '% escala maior (mode=1)', '#2a9d8f'),
+        ('is_4_4', '% compasso 4/4', '#264653'),
+    ]
+    for ax, (col, titulo, cor) in zip(axes, dados):
+        medias = df.groupby(TARGET_COL)[col].mean().reindex(ordem) * 100.0
+        sns.barplot(x=medias.index, y=medias.values, color=cor, ax=ax)
+        for i, v in enumerate(medias.values):
+            ax.text(i, v + 1.2, f"{v:.1f}%", ha='center', va='bottom', fontsize=8)
+        ax.set_title(titulo, fontsize=11, fontweight='bold')
+        ax.set_xlabel('')
+        ax.set_ylabel('Percentual (%)')
+        ax.tick_params(axis='x', rotation=35)
+        ax.set_ylim(0, 105)
+
+    plt.suptitle("Perfil dos Atributos Categóricos e Binários por Gênero",
+                 fontsize=13, fontweight='bold')
+    plt.tight_layout()
+    plt.savefig(os.path.join(output_dir, '05_eda_categorica.png'), dpi=300)
+    plt.close()
+    print("  * EDA categórica salva em results/figures/05_eda_categorica.png e results/tables/eda_categorica.csv.")
+
+
+def plot_scaling_experiment(df_estudo: pd.DataFrame, output_dir: str) -> None:
+    """Gráfico comparando o F1-Macro do KNN com e sem StandardScaler em função de k."""
+    os.makedirs(output_dir, exist_ok=True)
+    df_knn = df_estudo[df_estudo['modelo'].str.contains('KNN', na=False)].copy()
+    if df_knn.empty:
+        return
+
+    def extrair_k(config: str) -> float:
+        match = re.search(r'k=(\d+)', str(config))
+        return float(match.group(1)) if match else np.nan
+
+    df_knn['k'] = df_knn['configuracao'].apply(extrair_k)
+
+    fig, ax = plt.subplots(figsize=(8, 4.8))
+    estilos = {
+        'KNN (Com Scaler)': ('#1f77b4', 'o', 'Com StandardScaler'),
+        'KNN (SEM Scaler)': ('#d62728', 's', 'Sem StandardScaler'),
+    }
+    for modelo, (cor, marcador, rotulo) in estilos.items():
+        sub = df_knn[df_knn['modelo'] == modelo].sort_values('k')
+        if sub.empty:
+            continue
+        ax.plot(sub['k'], sub['cv_f1_mean'], marker=marcador, color=cor,
+                linewidth=2, label=rotulo)
+        for k, f1 in zip(sub['k'], sub['cv_f1_mean']):
+            ax.annotate(f"{f1:.3f}", (k, f1), textcoords='offset points',
+                        xytext=(0, 7), ha='center', fontsize=8, color=cor)
+
+    ax.set_title("Impacto do Escalonamento no KNN (F1-Macro na Validação Cruzada)",
+                 fontsize=12, fontweight='bold')
+    ax.set_xlabel("Número de vizinhos (k)")
+    ax.set_ylabel("F1-Macro médio (5-Fold CV)")
+    ax.legend(title='Configuração')
+    ax.grid(True, linestyle='--', alpha=0.4)
+    plt.tight_layout()
+    plt.savefig(os.path.join(output_dir, '08_escalonamento_knn.png'), dpi=300)
+    plt.close()
+    print("  * Gráfico de escalonamento do KNN salvo em results/figures/08_escalonamento_knn.png.")
 
 
 def build_holdout_split(X, y, groups, random_state: int = RANDOM_STATE) -> dict:
@@ -253,6 +348,49 @@ def evaluate_cross_validation(
     return pd.DataFrame(cv_registros)
 
 
+def _obter_scores(pipe, X):
+    """Retorna escores por classe (probabilidade ou decisão) para o cálculo de ROC-AUC."""
+    if hasattr(pipe, 'predict_proba'):
+        return pipe.predict_proba(X)
+    return pipe.decision_function(X)
+
+
+def plot_roc_curves(y_test, scores_by_model: dict, classes, output_path: str) -> None:
+    """Curvas ROC macro (one-vs-rest) para cada modelo no conjunto de teste."""
+    y_bin = label_binarize(y_test, classes=list(classes))
+    n_classes = y_bin.shape[1]
+    if n_classes < 2:
+        return
+
+    fig, ax = plt.subplots(figsize=(7, 6))
+    for nome, scores in scores_by_model.items():
+        scores = np.asarray(scores)
+        if scores.ndim == 1:
+            continue
+        all_fpr = np.unique(np.concatenate([
+            roc_curve(y_bin[:, i], scores[:, i])[0] for i in range(n_classes)
+        ]))
+        mean_tpr = np.zeros_like(all_fpr)
+        for i in range(n_classes):
+            fpr_i, tpr_i, _ = roc_curve(y_bin[:, i], scores[:, i])
+            mean_tpr += np.interp(all_fpr, fpr_i, tpr_i)
+        mean_tpr /= n_classes
+        auc_macro = auc(all_fpr, mean_tpr)
+        ax.plot(all_fpr, mean_tpr, linewidth=2,
+                label=f"{nome} (AUC={auc_macro:.3f})")
+
+    ax.plot([0, 1], [0, 1], 'k--', linewidth=1, label='Aleatório (AUC=0.500)')
+    ax.set_title("Curvas ROC Macro (One-vs-Rest) no Teste Reservado",
+                 fontsize=12, fontweight='bold')
+    ax.set_xlabel("Taxa de Falsos Positivos")
+    ax.set_ylabel("Taxa de Verdadeiros Positivos")
+    ax.legend(loc='lower right', fontsize=8)
+    ax.grid(True, linestyle='--', alpha=0.4)
+    plt.tight_layout()
+    plt.savefig(output_path, dpi=300)
+    plt.close()
+
+
 def evaluate_holdout(
     modelos_finais: dict,
     X_train,
@@ -266,6 +404,7 @@ def evaluate_holdout(
     """Treina no treino completo e avalia uma única vez no teste holdout."""
     os.makedirs(output_dir, exist_ok=True)
     teste_registros = []
+    scores_by_model = {}
 
     for nome, clf in modelos_finais.items():
         pipe = Pipeline([('prep', preprocessor), ('clf', clf)])
@@ -277,14 +416,27 @@ def evaluate_holdout(
         rec = recall_score(y_test, y_pred, average='macro', zero_division=0)
         f1 = f1_score(y_test, y_pred, average='macro', zero_division=0)
 
+        try:
+            scores = _obter_scores(pipe, X_test)
+            y_bin = label_binarize(y_test, classes=list(pipe.classes_))
+            if np.asarray(scores).ndim == 2:
+                roc_auc = roc_auc_score(y_bin, scores, average='macro', multi_class='ovr')
+                scores_by_model[nome] = scores
+            else:
+                roc_auc = np.nan
+        except (ValueError, AttributeError):
+            roc_auc = np.nan
+
         teste_registros.append({
             'model': nome,
             'accuracy': acc,
             'precision': prec,
             'recall': rec,
             'f1_score': f1,
+            'roc_auc': roc_auc,
         })
-        print(f"  * {nome:<26} -> Acc: {acc:.4f} | Prec: {prec:.4f} | Rec: {rec:.4f} | F1: {f1:.4f}")
+        print(f"  * {nome:<26} -> Acc: {acc:.4f} | Prec: {prec:.4f} | Rec: {rec:.4f} "
+              f"| F1: {f1:.4f} | AUC: {roc_auc:.4f}")
 
         # Gerar Matriz de Confusão
         cm = confusion_matrix(y_test, y_pred, labels=classes_labels)
@@ -298,7 +450,99 @@ def evaluate_holdout(
         plt.savefig(os.path.join(output_dir, nome_arquivo), dpi=300)
         plt.close()
 
+    plot_roc_curves(y_test, scores_by_model, classes_labels,
+                    os.path.join(output_dir, '09_curvas_roc.png'))
+    print("  * Curvas ROC macro salvas em results/figures/09_curvas_roc.png.")
+
     return pd.DataFrame(teste_registros)
+
+
+def export_decision_tree(
+    modelos_finais: dict,
+    X_train,
+    y_train,
+    preprocessor,
+    figures_dir: str,
+    tables_dir: str,
+    max_depth: int = 3,
+) -> None:
+    """Treina a Árvore de Decisão final e exporta figura, regras e limiares (reprodutível)."""
+    os.makedirs(figures_dir, exist_ok=True)
+    os.makedirs(tables_dir, exist_ok=True)
+
+    clf = modelos_finais['Árvore de Decisão']
+    pipe = Pipeline([('prep', preprocessor), ('clf', clf)])
+    pipe.fit(X_train, y_train)
+
+    arvore = pipe.named_steps['clf']
+    prep = pipe.named_steps['prep']
+    feature_names = list(prep.get_feature_names_out())
+    nomes_limpos = [f.split('__', 1)[-1] for f in feature_names]
+
+    fig, ax = plt.subplots(figsize=(20, 9))
+    plot_tree(
+        arvore, max_depth=max_depth, feature_names=nomes_limpos,
+        class_names=[str(c) for c in arvore.classes_], filled=True,
+        rounded=True, fontsize=8, ax=ax,
+    )
+    ax.set_title("Árvore de Decisão (primeiros 3 níveis) — Gêneros Musicais",
+                 fontsize=14, fontweight='bold')
+    plt.tight_layout()
+    plt.savefig(os.path.join(figures_dir, '10_arvore_decisao.png'), dpi=300)
+    plt.close()
+
+    regras = export_text(arvore, feature_names=nomes_limpos, max_depth=max_depth)
+    with open(os.path.join(tables_dir, 'arvore_regras.txt'), 'w', encoding='utf-8') as f:
+        f.write(regras)
+
+    # Converte limiares padronizados de volta para a escala original das variáveis numéricas
+    scaler = prep.named_transformers_.get('num')
+    medias = getattr(scaler, 'mean_', None)
+    escalas = getattr(scaler, 'scale_', None)
+    mapa_original = {}
+    if medias is not None and escalas is not None:
+        for idx, col in enumerate(NUM_COLS):
+            mapa_original[f'num__{col}'] = (float(medias[idx]), float(escalas[idx]))
+
+    tree_ = arvore.tree_
+    parent_map = {}
+    for pid in range(tree_.node_count):
+        for child in (tree_.children_left[pid], tree_.children_right[pid]):
+            if child >= 0:
+                parent_map[child] = pid
+
+    registros = []
+    for node_id in range(tree_.node_count):
+        feat_idx = tree_.feature[node_id]
+        if feat_idx < 0:
+            continue
+        profundidade = 0
+        atual = node_id
+        while atual in parent_map:
+            atual = parent_map[atual]
+            profundidade += 1
+        if profundidade > max_depth:
+            continue
+        fname = feature_names[feat_idx]
+        limiar = float(tree_.threshold[node_id])
+        limiar_original = None
+        if fname in mapa_original:
+            mu, sigma = mapa_original[fname]
+            limiar_original = mu + limiar * sigma
+        registros.append({
+            'node_id': node_id,
+            'depth': profundidade,
+            'feature': nomes_limpos[feat_idx],
+            'threshold_padronizado': limiar,
+            'threshold_original': limiar_original,
+            'samples': int(tree_.n_node_samples[node_id]),
+            'impurity': float(tree_.impurity[node_id]),
+        })
+
+    pd.DataFrame(registros).to_csv(
+        os.path.join(tables_dir, 'arvore_limiares.csv'), index=False, encoding='utf-8'
+    )
+    print("  * Árvore reproduzível salva: 10_arvore_decisao.png, arvore_regras.txt, arvore_limiares.csv.")
 
 
 def plot_comparisons(df_cv: pd.DataFrame, df_teste: pd.DataFrame, output_dir: str) -> None:

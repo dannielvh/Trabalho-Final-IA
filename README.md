@@ -128,6 +128,10 @@ Executada previamente à modelagem, gerando figuras em `results/figures/`:
 * `results/figures/06_comparacao_modelos_cv.png`: Gráfico de barras com barras de erro do F1-Macro na validação cruzada.
 * `results/figures/07_comparacao_modelos_teste.png`: Gráfico comparativo de todas as métricas no teste final.
 * `results/figures/cm_arvore_de_decisao.png`, `results/figures/cm_knn.png`, `results/figures/cm_svm.png`, `results/figures/cm_random_forest.png`, `results/figures/cm_adaboost.png`: Matrizes de confusão normalizadas para cada classificador.
+* `results/figures/05_eda_categorica.png` e `results/tables/eda_categorica.csv`: Perfil dos atributos categóricos/binários (`explicit`, `mode`, `time_signature`, `key`) por gênero.
+* `results/figures/08_escalonamento_knn.png`: Impacto do `StandardScaler` no KNN (F1-Macro × k), com e sem escalonamento.
+* `results/figures/09_curvas_roc.png` e coluna `roc_auc` em `resultados_teste.csv`: Curvas ROC macro (one-vs-rest) e AUC de cada modelo no teste.
+* `results/figures/10_arvore_decisao.png`, `results/tables/arvore_regras.txt` e `results/tables/arvore_limiares.csv`: Visualização (3 níveis), regras textuais e limiares da Árvore, com os limiares numéricos convertidos para a escala original.
 * `results/tables/hiperparametros_busca.csv`: Registro completo do grid search de parâmetros.
 
 ---
@@ -164,14 +168,20 @@ Executada previamente à modelagem, gerando figuras em `results/figures/`:
 * **Separação Desenvolvimento / Teste Final (Holdout) e Prevenção de Vazamento (*Data Leakage*):**
   Antes de qualquer etapa de seleção de genes, a instância é dividida de forma estratificada (`test_size=0.20`, `random_state=42`) em **conjunto de desenvolvimento** (80 amostras, usado na validação cruzada da função objetivo) e **conjunto de teste final reservado** (20 amostras). O pré-processamento (`StandardScaler`) é encapsulado dentro do `Pipeline` para que média e desvio-padrão sejam ajustados estritamente em cada dobra de treino durante a CV (e apenas no conjunto de desenvolvimento ao avaliar no teste final via `evaluate_on_test()`).
 
-### 3. Instância do Problema (Gerador Sintético Controlado)
-Conforme autorizado pelo Apêndice A e B do edital (*"instâncias sintéticas pequenas / gerador ou dados reprodutíveis"*), a instância é sintetizada diretamente em código com características reais de microarrays de bioinformática ($N \ll D$):
-* **Amostras ($N$):** 100 (divididas em 80 de desenvolvimento para CV e 20 de teste final reservado)
-* **Total de Genes ($D$):** 300
-* **Genes Informativos ($n_{\text{informative}}$):** 15 genes com sinal preditivo real (*ground truth*)
-* **Genes Redundantes ($n_{\text{redundant}}$):** 10 genes correlacionados
-* **Genes de Ruído:** 275 genes aleatórios
-* **Semente fixa da instância:** `seed=42`
+### 3. Instâncias do Problema (Gerador Sintético Controlado)
+Conforme autorizado pelo Apêndice A e B do edital (*"instâncias sintéticas pequenas / gerador ou dados reprodutíveis"*), as instâncias são sintetizadas diretamente em código com características reais de microarrays de bioinformática ($N \ll D$). O protocolo é executado em **três instâncias controladas** (definidas em `src/optimization/experiment.py`), com 10 sementes independentes e o mesmo orçamento de 1.000 avaliações por execução:
+
+| Instância | Amostras ($N$) | Genes ($D$) | Informativos | Redundantes | Semente |
+|---|---|---|---|---|---|
+| **I1** (principal) | 100 | 300 | 15 | 10 | 42 |
+| **I2** (amostra maior) | 200 | 300 | 20 | 15 | 123 |
+| **I3** (alta dimensionalidade) | 100 | 500 | 10 | 20 | 7 |
+
+* **Divisão holdout:** 80% de desenvolvimento (CV da função objetivo) / 20% de teste final reservado, estratificada por classe.
+* **Genes de ruído:** o restante de $D$ (ex.: 275 em I1).
+* **Semente fixa da instância:** coluna "Semente" da tabela acima.
+
+Os resultados por instância ficam em `results/tables/resumo_comparativo.csv` (coluna `instancia`), os testes de Mann-Whitney por par de métodos em `results/tables/testes_estatisticos.csv` e o gráfico comparativo em `results/figures/robustez_instancias.png`.
 
 ### 4. Meta-heurísticas Implementadas (Todas "do zero")
 1. **Algoritmo Genético (AG) — (`src/optimization/genetic.py`):**
@@ -251,7 +261,10 @@ Trabalho-Final-IA/
 │       ├── genetic.py                       # Algoritmo Genético do zero
 │       ├── swarm.py                         # Binary PSO do zero
 │       ├── immune.py                        # CLONALG do zero
-│       └── experiment.py                    # Comparação das 10 sementes e métricas
+│       └── experiment.py                    # Comparação em 3 instâncias, 10 sementes e testes estatísticos
+│
+├── scripts/
+│   └── sync_report_figures.py               # Sincroniza results/figures -> reports/figures
 │
 ├── results/
 │   ├── figures/                             # Gráficos gerados (Partes 1 e 2)
@@ -259,19 +272,31 @@ Trabalho-Final-IA/
 │   │   ├── 02_correlacao_heatmap.png
 │   │   ├── 03_boxplot_caracteristicas_sonoras.png
 │   │   ├── 04_distribuicoes_densidade_kde.png
+│   │   ├── 05_eda_categorica.png            # EDA dos atributos categóricos/binários
 │   │   ├── 06_comparacao_modelos_cv.png
 │   │   ├── 07_comparacao_modelos_teste.png
+│   │   ├── 08_escalonamento_knn.png         # KNN com e sem StandardScaler
+│   │   ├── 09_curvas_roc.png                # Curvas ROC macro (one-vs-rest)
 │   │   ├── 10_arvore_decisao.png            # Visualização da árvore (níveis 1..3)
 │   │   ├── cm_*.png                         # Matrizes de confusão dos modelos
-│   │   ├── curva_convergencia.png           # Convergência das meta-heurísticas
-│   │   └── boxplot_fitness_e_genes.png      # Comparação de fitness e genes
+│   │   ├── curva_convergencia.png           # Convergência das meta-heurísticas (instância principal)
+│   │   ├── boxplot_fitness_e_genes.png      # Comparação de fitness e genes (instância principal)
+│   │   ├── curva_convergencia_i2.png        # Convergência na instância I2
+│   │   ├── curva_convergencia_i3.png        # Convergência na instância I3
+│   │   ├── boxplot_i2.png                   # Fitness e genes na instância I2
+│   │   ├── boxplot_i3.png                   # Fitness e genes na instância I3
+│   │   └── robustez_instancias.png          # Fitness médio por método e instância
 │   └── tables/                              # Tabelas em CSV/Markdown
 │       ├── resultados_cv.csv                # Métricas médias e desvios do 5-Fold CV
-│       ├── resultados_teste.csv             # Métricas no conjunto de teste holdout
+│       ├── resultados_teste.csv             # Métricas no conjunto de teste holdout (inclui ROC-AUC)
 │       ├── hiperparametros_busca.csv        # Estudo paramétrico e ablação
-│       ├── runs_detalhados.csv              # Execuções individuais do Problema 33
-│       ├── resumo_comparativo.csv           # Resumo comparativo dos métodos
-│       └── resumo_comparativo.md            # Resumo comparativo em Markdown
+│       ├── eda_categorica.csv               # Distribuição dos atributos categóricos por gênero
+│       ├── arvore_regras.txt                # Regras textuais da Árvore de Decisão
+│       ├── arvore_limiares.csv              # Limiares da Árvore (padronizado e escala original)
+│       ├── runs_detalhados.csv              # Execuções individuais do Problema 33 (por instância)
+│       ├── resumo_comparativo.csv           # Resumo comparativo dos métodos (por instância)
+│       ├── resumo_comparativo.md            # Resumo comparativo em Markdown
+│       └── testes_estatisticos.csv          # Mann-Whitney entre pares de métodos por instância
 │
 ├── tests/
 │   ├── test_problem.py                      # Testes unitários do avaliador
@@ -310,7 +335,7 @@ pip install -r requirements.txt
 ```
 
 ### Executar a Parte 1 (Aprendizado Supervisionado)
-Roda a EDA, o preparo dos dados sem vazamento, a validação cruzada (5-fold) e a avaliação dos 5 modelos no teste holdout, salvando os gráficos em `results/figures/` e as tabelas em `results/tables/`:
+Roda a EDA (numérica e categórica), o preparo dos dados sem vazamento, a validação cruzada (5-fold), a avaliação dos 5 modelos no teste holdout com ROC-AUC e a exportação reproduzível da Árvore de Decisão (figura, regras e limiares), salvando gráficos em `results/figures/` e tabelas em `results/tables/`:
 ```bash
 source .venv/bin/activate
 python -m src.supervised.train_models
@@ -327,7 +352,7 @@ pdflatex relatorio.tex
 Alternativamente, com Tectonic: `tectonic relatorio.tex`. O documento resultante será gerado em `reports/relatorio.pdf`.
 
 ### Executar as Demonstrações do Problema 33
-Executa cada algoritmo na instância oficial de 300 genes, comparando o resultado obtido contra os baselines de referência:
+Executa cada algoritmo na instância principal (I1, 300 genes), comparando o resultado obtido contra os baselines de referência:
 ```bash
 # Algoritmo Genético (AG):
 python -B src/optimization/genetic.py
@@ -340,11 +365,24 @@ python -B src/optimization/immune.py
 ```
 
 ### Executar o Protocolo Experimental Completo (10 Sementes)
-Roda AG, Binary PSO e CLONALG com 10 sementes registradas (`101..110`) e orçamento comum de 1.000 avaliações, salvando tabelas (`.csv`/`.md`) em `results/tables/` e gráficos (`.png`) em `results/figures/`:
+Roda AG, Binary PSO e CLONALG com 10 sementes registradas (`101..110`) e orçamento comum de 1.000 avaliações em **três instâncias controladas** (I1, I2 e I3), salvando tabelas (`.csv`/`.md`) em `results/tables/` e gráficos (`.png`) em `results/figures/`:
 ```bash
 python -B src/optimization/experiment.py --max-evals 1000 --n-seeds 10
 ```
-O mesmo comando está disponível via `make part2`.
+Para rodar apenas a instância principal (I1), use `--single-instance`. O mesmo comando está disponível via `make part2`.
+
+As tabelas passam a ter a coluna `instancia`; os testes de Mann-Whitney entre cada par de métodos ficam em `results/tables/testes_estatisticos.csv`, e a comparação do fitness médio entre instâncias em `results/figures/robustez_instancias.png`.
+
+### Executar Tudo e Sincronizar as Figuras do Relatório
+Os alvos do `Makefile` automatizam o fluxo completo:
+```bash
+make part1          # Parte 1: EDA, modelos, ROC, árvore e tabelas
+make part2          # Parte 2: 3 instâncias, 10 sementes, testes estatísticos
+make sync-report    # Copia results/figures -> reports/figures (renomeando as figuras da Parte 2)
+make report         # Sincroniza e compila reports/relatorio.pdf (duas passadas do pdflatex)
+make all            # Executa part1 + part2 + sync-report + report
+```
+O script `scripts/sync_report_figures.py` mantém `reports/figures/` alinhado a `results/figures/` e renomeia `curva_convergencia.png` e `boxplot_fitness_e_genes.png` para os nomes usados no LaTeX.
 
 ### Executar os Testes Unitários do Problema 33
 Para rodar os testes unitários sem gerar pastas de cache `__pycache__`:
@@ -358,6 +396,7 @@ python -B tests/test_experiment.py
 Todos os testes podem ser executados de uma vez com `make test`.
 
 ### Como recriar tabelas e figuras
-- `python -m src.supervised.train_models` recria as figuras `results/figures/01..07`, `10_arvore_decisao.png` e `cm_*.png`, além das tabelas `results/tables/resultados_cv.csv`, `resultados_teste.csv` e `hiperparametros_busca.csv`.
-- `python -B src/optimization/experiment.py --max-evals 1000 --n-seeds 10` recria `results/figures/curva_convergencia.png`, `results/figures/boxplot_fitness_e_genes.png`, `results/tables/runs_detalhados.csv`, `resumo_comparativo.csv` e `resumo_comparativo.md`.
-- `cd reports && pdflatex relatorio.tex` (duas vezes) recria `reports/relatorio.pdf`.
+- `python -m src.supervised.train_models` recria as figuras `results/figures/01..09`, `10_arvore_decisao.png` e `cm_*.png`, além das tabelas `results/tables/resultados_cv.csv`, `resultados_teste.csv`, `hiperparametros_busca.csv`, `eda_categorica.csv`, `arvore_regras.txt` e `arvore_limiares.csv`.
+- `python -B src/optimization/experiment.py --max-evals 1000 --n-seeds 10` recria `results/figures/curva_convergencia.png`, `curva_convergencia_i2.png`, `curva_convergencia_i3.png`, `boxplot_fitness_e_genes.png`, `boxplot_i2.png`, `boxplot_i3.png` e `robustez_instancias.png`, além de `results/tables/runs_detalhados.csv`, `resumo_comparativo.csv`, `resumo_comparativo.md` e `testes_estatisticos.csv`.
+- `python scripts/sync_report_figures.py` (ou `make sync-report`) copia as figuras para `reports/figures/`.
+- `cd reports && pdflatex relatorio.tex` (duas vezes) (ou `make report`) recria `reports/relatorio.pdf`.

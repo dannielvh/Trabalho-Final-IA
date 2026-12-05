@@ -1,0 +1,46 @@
+|--- loudness <= -0.13
+|   |--- danceability <= -1.11
+|   |   |--- valence <= -1.21
+|   |   |   |--- liveness <= -0.61
+|   |   |   |   |--- truncated branch of depth 2
+|   |   |   |--- liveness >  -0.61
+|   |   |   |   |--- class: sleep
+|   |   |--- valence >  -1.21
+|   |   |   |--- loudness <= -1.64
+|   |   |   |   |--- truncated branch of depth 6
+|   |   |   |--- loudness >  -1.64
+|   |   |   |   |--- truncated branch of depth 7
+|   |--- danceability >  -1.11
+|   |   |--- acousticness <= 1.19
+|   |   |   |--- danceability <= 0.41
+|   |   |   |   |--- truncated branch of depth 7
+|   |   |   |--- danceability >  0.41
+|   |   |   |   |--- truncated branch of depth 5
+|   |   |--- acousticness >  1.19
+|   |   |   |--- instrumentalness <= -0.80
+|   |   |   |   |--- truncated branch of depth 7
+|   |   |   |--- instrumentalness >  -0.80
+|   |   |   |   |--- truncated branch of depth 7
+|--- loudness >  -0.13
+|   |--- danceability <= 0.49
+|   |   |--- acousticness <= -0.74
+|   |   |   |--- acousticness <= -0.88
+|   |   |   |   |--- truncated branch of depth 7
+|   |   |   |--- acousticness >  -0.88
+|   |   |   |   |--- truncated branch of depth 7
+|   |   |--- acousticness >  -0.74
+|   |   |   |--- acousticness <= 1.25
+|   |   |   |   |--- truncated branch of depth 7
+|   |   |   |--- acousticness >  1.25
+|   |   |   |   |--- truncated branch of depth 7
+|   |--- danceability >  0.49
+|   |   |--- instrumentalness <= -0.55
+|   |   |   |--- speechiness <= 0.01
+|   |   |   |   |--- truncated branch of depth 7
+|   |   |   |--- speechiness >  0.01
+|   |   |   |   |--- truncated branch of depth 7
+|   |   |--- instrumentalness >  -0.55
+|   |   |   |--- acousticness <= 1.32
+|   |   |   |   |--- truncated branch of depth 6
+|   |   |   |--- acousticness >  1.32
+|   |   |   |   |--- class: classical

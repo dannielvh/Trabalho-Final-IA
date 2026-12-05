@@ -26,8 +26,11 @@ from .evaluate import (
     build_holdout_split,
     evaluate_cross_validation,
     evaluate_holdout,
+    export_decision_tree,
     plot_comparisons,
     plot_eda,
+    plot_eda_categorical,
+    plot_scaling_experiment,
     run_hyperparameter_search,
 )
 from .preprocess import (
@@ -90,6 +93,7 @@ def main() -> None:
     # ============================================================
     print("\n[2/7] Gerando visualizações da Análise Exploratória (EDA)...")
     plot_eda(df, str(FIGURES_DIR))
+    plot_eda_categorical(df, str(FIGURES_DIR), str(TABLES_DIR))
 
     # ============================================================
     # 4. PRÉ-PROCESSAMENTO E PREVENÇÃO DE VAZAMENTO
@@ -109,6 +113,7 @@ def main() -> None:
     df_estudo = run_hyperparameter_search(X_train, y_train, groups_train, preprocessor)
     df_estudo.to_csv(TABLES_DIR / 'hiperparametros_busca.csv', index=False)
     print("  * Estudo de hiperparâmetros salvo em results/tables/hiperparametros_busca.csv.")
+    plot_scaling_experiment(df_estudo, str(FIGURES_DIR))
 
     # ============================================================
     # 6. MODELOS FINAIS: VALIDAÇÃO CRUZADA DE 5 DOBRAS
@@ -131,6 +136,11 @@ def main() -> None:
     df_teste.to_csv(TABLES_DIR / 'resultados_teste.csv', index=False)
     print("  * Tabela de Teste salva em results/tables/resultados_teste.csv.")
     print("  * Matrizes de confusão salvas em results/figures/cm_*.png.")
+
+    export_decision_tree(
+        modelos_finais, X_train, y_train, preprocessor,
+        str(FIGURES_DIR), str(TABLES_DIR),
+    )
 
     # ============================================================
     # 8. GRÁFICOS COMPARATIVOS DE DESEMPENHO

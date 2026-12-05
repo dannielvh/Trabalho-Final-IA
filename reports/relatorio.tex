@@ -62,7 +62,14 @@ Quanto aos atributos, retiramos \texttt{popularity}, já que ela depende de divu
 \subsection{Análise Exploratória}
 As classes estão razoavelmente equilibradas: \texttt{heavy-metal} tem $986$ faixas ($19{,}5\%$), \texttt{techno} $956$ ($18{,}9\%$, mais precisamente $18{,}95\%$), \texttt{sleep} $948$ ($18{,}8\%$), \texttt{classical} $815$ ($16{,}2\%$), \texttt{hip-hop} $733$ ($14{,}5\%$) e \texttt{country} $607$ ($12{,}0\%$), como mostra a Figura~\ref{fig:alvo}. Na Figura~\ref{fig:eda}a aparecem correlações que já eram esperadas, como a de \texttt{energy} com \texttt{loudness} ($r=+0{,}81$) e com \texttt{acousticness} ($r=-0{,}79$), além de uma bem mais fraca entre \texttt{valence} e \texttt{danceability} ($r=+0{,}44$). Pela Figura~\ref{fig:eda}b, o \texttt{heavy-metal} tem \texttt{energy} e \texttt{loudness} altos e \texttt{acousticness} quase zero, enquanto \texttt{classical} e \texttt{sleep} têm mediana de \texttt{acousticness} acima de $0{,}90$ e se separam principalmente por \texttt{danceability} e \texttt{valence}. Já o \texttt{techno} junta \texttt{instrumentalness} alta com pulso regular, e o \texttt{hip-hop} se destaca por \texttt{speechiness}.
 
-Nos atributos categóricos e binários o padrão também é claro. O \texttt{explicit} se concentra no \texttt{hip-hop} ($24{,}7\%$), seguido por \texttt{heavy-metal} ($8{,}4\%$), \texttt{country} ($4{,}8\%$) e \texttt{techno} ($2{,}7\%$), e é $0{,}0\%$ em \texttt{classical} e \texttt{sleep}. A escala maior (\texttt{mode}$\,=1$) domina no \texttt{country} ($87{,}8\%$), no \texttt{classical} ($74{,}4\%$) e no \texttt{sleep} ($70{,}1\%$), ao passo que \texttt{hip-hop} ($46{,}0\%$) e \texttt{techno} ($55{,}9\%$) usam mais escalas menores. O compasso $4/4$ passa de $90\%$ em \texttt{techno} ($96{,}8\%$), \texttt{hip-hop} ($94{,}7\%$), \texttt{heavy-metal} ($94{,}4\%$) e \texttt{country} ($90{,}4\%$), mas cai para $69{,}0\%$ no \texttt{classical}, onde há muitos compassos ternários, e para $42{,}6\%$ no \texttt{sleep}, cujas faixas ambientes quase não têm compasso definido. Por fim, as tonalidades (\texttt{key}) se espalham pela escala cromática, com picos em Sol ($12{,}8\%$) e Ré ($12{,}4\%$) no clássico e em Lá ($14{,}8\%$) no heavy metal.
+Nos atributos categóricos e binários o padrão também é claro (Figura~\ref{fig:eda_cat}). O \texttt{explicit} se concentra no \texttt{hip-hop} ($24{,}7\%$), seguido por \texttt{heavy-metal} ($8{,}4\%$), \texttt{country} ($4{,}8\%$) e \texttt{techno} ($2{,}7\%$), e é $0{,}0\%$ em \texttt{classical} e \texttt{sleep}. A escala maior (\texttt{mode}$\,=1$) domina no \texttt{country} ($87{,}8\%$), no \texttt{classical} ($74{,}4\%$) e no \texttt{sleep} ($70{,}1\%$), ao passo que \texttt{hip-hop} ($46{,}0\%$) e \texttt{techno} ($55{,}9\%$) usam mais escalas menores. O compasso $4/4$ passa de $90\%$ em \texttt{techno} ($96{,}8\%$), \texttt{hip-hop} ($94{,}7\%$), \texttt{heavy-metal} ($94{,}4\%$) e \texttt{country} ($90{,}4\%$), mas cai para $69{,}0\%$ no \texttt{classical}, onde há muitos compassos ternários, e para $42{,}6\%$ no \texttt{sleep}, cujas faixas ambientes quase não têm compasso definido. Por fim, as tonalidades (\texttt{key}) se espalham pela escala cromática, com picos em Sol ($12{,}8\%$) e Ré ($12{,}4\%$) no clássico e em Lá ($14{,}8\%$) no heavy metal.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/05_eda_categorica.png}
+    \caption{Perfil dos atributos categóricos e binários por gênero. A tabela completa está em \texttt{results/tables/eda\_categorica.csv}.}
+    \label{fig:eda_cat}
+\end{figure}
 
 \begin{figure}[H]
     \centering
@@ -217,12 +224,28 @@ Nas matrizes de confusão (Figura~\ref{fig:cm}), \texttt{heavy-metal} e \texttt{
     \label{fig:cm}
 \end{figure}
 
+A ROC-AUC macro complementa as métricas por limiar e confirma a mesma ordenação. No teste, o Random Forest obteve AUC de $0{,}968$, o SVM de $0{,}951$, o $k$-NN de $0{,}938$, o AdaBoost de $0{,}917$ e a Árvore de $0{,}886$; os baselines ficaram próximos do acaso ($\approx 0{,}50$). A Figura~\ref{fig:roc} apresenta as curvas ROC macro (one-vs-rest) no conjunto reservado.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.70\textwidth]{figures/09_curvas_roc.png}
+    \caption{Curvas ROC macro (one-vs-rest) no teste holdout, com a AUC de cada modelo.}
+    \label{fig:roc}
+\end{figure}
+
 \subsection{Discussão}
 O Random Forest foi o melhor modelo nas quatro métricas, tanto na CV ($84{,}62\%$ de acurácia e $83{,}86\%$ de F1 Macro) quanto no teste ($81{,}86\%$ e $81{,}05\%$). Como precisão ($81{,}18\%$) e revocação ($81{,}67\%$) macro ficaram próximas, ele não favoreceu as classes maiores. O SVM RBF veio em segundo, com $79{,}39\%$ de acurácia e $78{,}33\%$ de F1 Macro no teste. Observa-se uma queda consistente de cerca de $2{,}6$ a $4{,}1$ pontos percentuais de acurácia da CV para o holdout em todos os modelos, refletindo tanto o otimismo natural de avaliar a configuração selecionada nas próprias dobras quanto a generalização para os $440$ artistas inéditos do teste.
 
 Em relação à árvore individual podada, o Random Forest ficou quase 9 pontos de F1 Macro acima no teste ($81{,}05\%$ contra $72{,}33\%$). Isso acontece porque árvores profundas têm variância alta, e tirar a média de várias árvores treinadas em amostras diferentes e com atributos sorteados reduz essa variância, ainda que não na proporção de $1/B$, já que as árvores são correlacionadas. O AdaBoost SAMME com \textit{stumps} não superou a árvore podada: teve $72{,}94\%$ de acurácia e $71{,}13\%$ de F1 Macro no teste, contra $73{,}34\%$ e $72{,}33\%$ da árvore; na CV, os dois ficaram praticamente empatados ($0{,}753$ contra $0{,}755$ de F1 Macro), mas ambos muito abaixo do \textit{bagging} do Random Forest ($0{,}839$ na CV e $0{,}811$ no teste), pois a ponderação exponencial de erros amplifica ruído de rótulo e faixas na fronteira entre gêneros sobrepostos (como \texttt{hip-hop} e \texttt{techno}). Portanto, um ensemble não é melhor por definição, e o resultado depende de como se agrega e do que cada estimador base consegue fazer.
 
-O pré-processamento também pesou bastante. No $k$-NN, sem escalonamento \texttt{duration\_ms} domina a distância e a acurácia cai de $77{,}08\%$ para $35{,}36\%$, e no SVM o kernel RBF depende de $\|\mathbf{x}_i-\mathbf{x}_j\|^2$, de modo que uma variável de magnitude muito maior domina o expoente e a matriz de Gram degenera. Já o One-Hot em \texttt{key} e \texttt{time\_signature} evita que o modelo trate as tonalidades como uma escala numérica, em que Si $=11$ valeria ``onze vezes'' Dó $=0$.
+O pré-processamento também pesou bastante. No $k$-NN, sem escalonamento \texttt{duration\_ms} domina a distância e a acurácia cai de $77{,}08\%$ para $35{,}36\%$, e no SVM o kernel RBF depende de $\|\mathbf{x}_i-\mathbf{x}_j\|^2$, de modo que uma variável de magnitude muito maior domina o expoente e a matriz de Gram degenera. Já o One-Hot em \texttt{key} e \texttt{time\_signature} evita que o modelo trate as tonalidades como uma escala numérica, em que Si $=11$ valeria ``onze vezes'' Dó $=0$. A Figura~\ref{fig:escalonamento} compara o $k$-NN com e sem \texttt{StandardScaler} ao longo de $k$: com escalonamento, o F1 Macro se mantém acima de $0{,}74$; sem ele, colapsa para perto de $0{,}34$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.72\textwidth]{figures/08_escalonamento_knn.png}
+    \caption{Impacto do escalonamento no $k$-NN (F1 Macro na validação cruzada em função de $k$).}
+    \label{fig:escalonamento}
+\end{figure}
 
 Por fim, o trabalho tem algumas limitações. Os atributos do Spotify são valores agregados por faixa e perdem a variação ao longo da música, algo que só espectrogramas ou aprendizado profundo capturariam. Além disso, gêneros são subjetivos e se sobrepõem (hip-hop com guitarras de metal, por exemplo), o que impõe um limite ao desempenho, o erro de Bayes. Faixas atípicas também atrapalham mais os métodos baseados em vizinhança e, para completar, o recorte de seis gêneros contrastantes deixa o problema mais fácil que o original.
 
@@ -240,7 +263,7 @@ Os três métodos otimizam exatamente a mesma função objetivo:
 em que $\text{F1}_{\text{macro}}(\text{CV})$ é o F1 Macro médio em validação cruzada estratificada de $5$ dobras sobre o conjunto de desenvolvimento, calculado por um \texttt{Pipeline} com \texttt{StandardScaler} e $k$-NN ($k=3$), e $\alpha = 0{,}05$ penaliza a dimensionalidade para induzir parcimônia.
 
 \subsection{Instância e Protocolo de Validação}
-Geramos uma instância sintética, controlada e reprodutível, com \texttt{make\_classification} (\texttt{seed=42}, \texttt{shuffle=False}), simulando o regime $N \ll D$: $N = 100$ amostras balanceadas em $2$ classes e $D = 300$ genes, dos quais $15$ têm sinal preditivo real (\textit{ground truth}), $10$ são redundantes (combinações lineares dos informativos) e $275$ são ruído gaussiano. Por escolha de escopo didático, avaliamos os três algoritmos sobre essa instância única.
+Geramos uma instância sintética, controlada e reprodutível, com \texttt{make\_classification} (\texttt{seed=42}, \texttt{shuffle=False}), simulando o regime $N \ll D$: $N = 100$ amostras balanceadas em $2$ classes e $D = 300$ genes, dos quais $15$ têm sinal preditivo real (\textit{ground truth}), $10$ são redundantes (combinações lineares dos informativos) e $275$ são ruído gaussiano. Essa é a instância principal (I1). Para verificar se as conclusões dependem de uma única realização, repetimos todo o protocolo em mais duas instâncias controladas (I2: $N=200$, $D=300$, $20$ informativos e $15$ redundantes; I3: $N=100$, $D=500$, $10$ informativos e $20$ redundantes), cujos resultados estão na Seção~\ref{sec:robustez}.
 
 Antes de qualquer etapa de seleção de genes, a base é particionada de forma estratificada ($80\%/20\%$, \texttt{random\_state=42}) em um conjunto de desenvolvimento ($80$ amostras) e um conjunto de teste final reservado ($20$ amostras), que nunca participa das avaliações da busca. Dentro da função objetivo, o \texttt{Pipeline} é avaliado em $5$ dobras estratificadas (\texttt{StratifiedKFold}, \texttt{random\_state=42}) mantidas fixas durante toda a busca, o que torna a comparação entre candidatos determinística. Em cada dobra, média e desvio-padrão são estimados apenas nos dados de treino e aplicados à validação. Só depois do encerramento de cada algoritmo a máscara vencedora é avaliada uma única vez no conjunto reservado, por \texttt{evaluate\_on\_test}, que treina o \texttt{Pipeline} nas $80$ amostras de desenvolvimento e mede F1 Macro e acurácia nas $20$ amostras de teste.
 
@@ -269,9 +292,9 @@ O módulo \texttt{src/optimization/experiment.py} executou $10$ repetições ind
 \toprule
 \textbf{Método} & \textbf{Melhor Fit.} & \textbf{Média $\pm$ DP} & \textbf{Mediana (IQR)} & \textbf{F1 CV} & \textbf{F1 Teste} & \textbf{Genes} & \textbf{Tempo (s)} \\
 \midrule
-\textbf{AG} & 0,8916 & $\mathbf{0{,}8518 \pm 0{,}0224}$ & $\mathbf{0{,}8516}$ (0,0298) & \textbf{0,8587} & 0,5072 & \textbf{41,3} & \textbf{5,65} \\
-Binary PSO & 0,7610 & $0{,}7307 \pm 0{,}0166$ & $0{,}7270$ (0,0243) & 0,7549 & 0,4909 & 144,8 & 17,45 \\
-CLONALG & \textbf{0,8968} & $0{,}8261 \pm 0{,}0345$ & $0{,}8260$ (0,0432) & 0,8358 & \textbf{0,5091} & 57,8 & 5,76 \\
+\textbf{AG} & 0,8916 & $\mathbf{0{,}8518 \pm 0{,}0224}$ & $\mathbf{0{,}8516}$ (0,0298) & \textbf{0,8587} & 0,5072 & \textbf{41,3} & \textbf{0,64} \\
+Binary PSO & 0,7610 & $0{,}7307 \pm 0{,}0166$ & $0{,}7270$ (0,0243) & 0,7549 & 0,4909 & 144,8 & 3,55 \\
+CLONALG & \textbf{0,8968} & $0{,}8261 \pm 0{,}0345$ & $0{,}8260$ (0,0432) & 0,8358 & \textbf{0,5091} & 57,8 & 0,75 \\
 Baseline (Todos) & 0,4988 & $0{,}4988 \pm 0{,}0000$ & $0{,}4988$ (0,0000) & 0,5488 & 0,3732 & 300,0 & --- \\
 Baseline (Aleatório) & 0,6069 & $0{,}5375 \pm 0{,}0444$ & $0{,}5361$ (0,0567) & 0,5424 & 0,5170 & 29,2 & --- \\
 \bottomrule
@@ -300,18 +323,55 @@ Todas as execuções dos três métodos consumiram exatamente $1{.}000$ avaliaç
 \subsection{Discussão}
 Todas as meta-heurísticas superaram amplamente os baselines na função objetivo. O AG alcançou a melhor média de fitness ($0{,}8518 \pm 0{,}0224$) e a maior redução de dimensionalidade ($41{,}3$ genes em média, ou $86{,}2\%$ dos atributos eliminados), enquanto o CLONALG obteve o maior pico individual ($0{,}8968$ de fitness e $0{,}5091$ de F1 no teste), embora com maior dispersão ($\text{IQR}=0{,}0432$). Em robustez entre sementes, o Binary PSO teve o menor desvio-padrão ($0{,}0166$; $\text{IQR}=0{,}0243$), mas em um ótimo local inferior. O AG combinou fitness alto com baixa variabilidade ($0{,}0224$; $\text{IQR}=0{,}0298$), e a maior dispersão do CLONALG ($0{,}0345$) se deve à natureza estocástica da hipermutação intensa e da edição de receptor.
 
-O Binary PSO convergiu para subconjuntos bem maiores ($144{,}8$ genes, fitness médio $0{,}7307$). Na sigmoide canônica, velocidades próximas de zero dão $S(0)=0{,}5$, o que mantém cerca de metade dos genes ativos. Por avaliar subconjuntos maiores no $k$-NN, seu tempo médio ($17{,}45\text{ s}$) foi cerca de três vezes o do AG ($5{,}65\text{ s}$) e o do CLONALG ($5{,}76\text{ s}$) para o mesmo orçamento de $1{.}000$ avaliações.
+O Binary PSO convergiu para subconjuntos bem maiores ($144{,}8$ genes, fitness médio $0{,}7307$). Na sigmoide canônica, velocidades próximas de zero dão $S(0)=0{,}5$, o que mantém cerca de metade dos genes ativos. Por avaliar subconjuntos maiores no $k$-NN, seu tempo médio ($3{,}55\text{ s}$) foi cerca de cinco vezes o do AG ($0{,}64\text{ s}$) e o do CLONALG ($0{,}75\text{ s}$) para o mesmo orçamento de $1{.}000$ avaliações.
 
 No teste reservado, todas as máscaras otimizadas superaram o uso dos $300$ genes ($0{,}4909$--$0{,}5091$ contra $0{,}3732$ de F1 Macro), mas há uma queda expressiva em relação à CV de desenvolvimento ($0{,}75$--$0{,}86$). Esse fenômeno é \textit{overfitting} de seleção (\textit{wrapper overfitting}): com apenas $80$ amostras de desenvolvimento e $300$ variáveis candidatas, a busca encontra combinações que se ajustam às dobras da CV. Além disso, o baseline aleatório viável obteve F1 de teste ($0{,}5170$) igual ou superior ao dos três métodos, todos próximos do acaso para duas classes balanceadas, e o conjunto de teste tem apenas $20$ amostras, o que o torna muito ruidoso. A vantagem das meta-heurísticas é, portanto, clara na função objetivo e na parcimônia, mas não ficou demonstrada em generalização, e só há ganho nítido sobre o uso dos $300$ genes. As conclusões sobre o PSO valem para a variante implementada (sigmoide canônica), e não para o PSO binário em geral.
 
-Como melhorias, o Binary PSO pode usar funções de transferência em forma de V, que favorecem a esparsidade, com a inicialização das velocidades alinhada à esparsidade das posições. Para reduzir o \textit{overfitting} de seleção, é possível aumentar $\alpha$, usar validação cruzada repetida e um conjunto de teste maior. Também seria interessante medir a recuperação dos $15$ genes informativos conhecidos, aproveitando o \textit{ground truth}, e testar outras instâncias (valores de $N$, $D$ e razão sinal/ruído) para avaliar a robustez dos métodos.
+Como melhorias, o Binary PSO pode usar funções de transferência em forma de V, que favorecem a esparsidade, com a inicialização das velocidades alinhada à esparsidade das posições. Para reduzir o \textit{overfitting} de seleção, é possível aumentar $\alpha$, usar validação cruzada repetida e um conjunto de teste maior. Também seria interessante medir a recuperação dos $15$ genes informativos conhecidos, aproveitando o \textit{ground truth}, e investigar a recuperação dos genes informativos em cenários com diferentes razões sinal/ruído.
+
+\subsection{Robustez em Múltiplas Instâncias}
+\label{sec:robustez}
+Para verificar se as conclusões dependem de uma única realização, repetimos o protocolo completo ($10$ sementes e $1{.}000$ avaliações por execução) em três instâncias controladas, variando o tamanho amostral, a dimensionalidade e a quantidade de genes informativos e redundantes. A Tabela~\ref{tab:p33_robustez} resume o fitness médio, a quantidade de genes e o F1 Macro no holdout; a Figura~\ref{fig:p33_robustez} compara o fitness médio por método e instância.
+
+\begin{table}[H]
+\centering
+\caption{Robustez do Problema 33 em três instâncias ($10$ execuções cada; fitness médio $\pm$ DP, genes médios e F1 Macro no holdout).}
+\label{tab:p33_robustez}
+\scriptsize
+\begin{tabular}{llccc}
+\toprule
+\textbf{Instância} & \textbf{Método} & \textbf{Fitness médio} & \textbf{Genes} & \textbf{F1 teste} \\
+\midrule
+I1 ($N=100$, $D=300$) & AG & $\mathbf{0{,}8518 \pm 0{,}0224}$ & \textbf{41,3} & 0,5072 \\
+ & Binary PSO & $0{,}7307 \pm 0{,}0166$ & 144,8 & 0,4909 \\
+ & CLONALG & $0{,}8261 \pm 0{,}0345$ & 57,8 & \textbf{0,5091} \\
+\midrule
+I2 ($N=200$, $D=300$) & AG & $\mathbf{0{,}8358 \pm 0{,}0257}$ & \textbf{39,1} & \textbf{0,6319} \\
+ & Binary PSO & $0{,}7125 \pm 0{,}0137$ & 152,2 & 0,5833 \\
+ & CLONALG & $0{,}8006 \pm 0{,}0204$ & 58,3 & 0,5501 \\
+\midrule
+I3 ($N=100$, $D=500$) & AG & $\mathbf{0{,}9070 \pm 0{,}0346}$ & \textbf{60,7} & \textbf{0,6811} \\
+ & Binary PSO & $0{,}7453 \pm 0{,}0222$ & 239,7 & 0,6577 \\
+ & CLONALG & $0{,}8720 \pm 0{,}0261$ & 94,8 & 0,6406 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.72\textwidth]{figures/robustez_instancias.png}
+    \caption{Fitness médio por método nas três instâncias controladas.}
+    \label{fig:p33_robustez}
+\end{figure}
+
+O padrão qualitativo se mantém nas três instâncias: o AG obteve a maior média de fitness, o CLONALG ficou em segundo e o Binary PSO foi o pior, sempre retendo o maior número de genes (mais da metade de $D$). Testes de Mann-Whitney bilaterais (Tabela em \texttt{results/tables/testes\_estatisticos.csv}) confirmaram que o AG superou o PSO em todas as instâncias ($p < 0{,}001$) e o CLONALG em I2 ($p = 0{,}007$) e I3 ($p = 0{,}021$), embora em I1 a diferença AG--CLONALG não tenha sido significativa ($p = 0{,}064$); o CLONALG superou o PSO em todas ($p < 0{,}001$). O F1 de teste cresceu com o número de amostras (I2 tem $40$ amostras de teste, contra $20$ em I1 e I3) e o \textit{overfitting} de seleção diminuiu, mas permaneceu a queda entre CV e holdout. Isso reforça que o ganho das meta-heurísticas está na função objetivo e na parcimônia, e não necessariamente na generalização.
 
 \section{Conclusão}
-Na \textbf{Parte~1}, o \texttt{StratifiedGroupKFold} por artista e os \textit{pipelines} ajustados só nas dobras de treino evitaram vazamento, de modo que o resultado reflete a generalização para artistas inéditos. O Random Forest ($100$ árvores, profundidade $25$) foi o melhor modelo, com $81{,}86\%$ de acurácia e $81{,}05\%$ de F1 Macro no teste, seguido do SVM RBF ($C=3{,}4$). O escalonamento foi decisivo: sem ele, a acurácia do $k$-NN caiu de $77{,}08\%$ para $35{,}36\%$. Já o AdaBoost SAMME (tanto com \textit{stumps} quanto com árvores rasas de profundidade $2$ e $3$) não superou a árvore podada, o que mostra que um \textit{ensemble} não é melhor por definição. Na \textbf{Parte~2}, as três meta-heurísticas reduziram a dimensionalidade de $300$ para $41{,}3$ (AG), $57{,}8$ (CLONALG) e $144{,}8$ genes (Binary PSO) sob o mesmo orçamento de $1{.}000$ avaliações. O AG teve o melhor equilíbrio entre fitness médio ($0{,}8518$) e parcimônia, e o CLONALG alcançou o maior pico individual ($0{,}8968$), com maior dispersão entre sementes. O Binary PSO reteve cerca de metade dos genes, o que atribuímos à sigmoide canônica, possivelmente agravada pela inicialização simétrica das velocidades, e não testamos essa hipótese isoladamente.
+Na \textbf{Parte~1}, o \texttt{StratifiedGroupKFold} por artista e os \textit{pipelines} ajustados só nas dobras de treino evitaram vazamento, de modo que o resultado reflete a generalização para artistas inéditos. O Random Forest ($100$ árvores, profundidade $25$) foi o melhor modelo, com $81{,}86\%$ de acurácia e $81{,}05\%$ de F1 Macro no teste, seguido do SVM RBF ($C=3{,}4$). O escalonamento foi decisivo: sem ele, a acurácia do $k$-NN caiu de $77{,}08\%$ para $35{,}36\%$. Já o AdaBoost SAMME (tanto com \textit{stumps} quanto com árvores rasas de profundidade $2$ e $3$) não superou a árvore podada, o que mostra que um \textit{ensemble} não é melhor por definição. Na \textbf{Parte~2}, as três meta-heurísticas reduziram a dimensionalidade de $300$ para $41{,}3$ (AG), $57{,}8$ (CLONALG) e $144{,}8$ genes (Binary PSO) sob o mesmo orçamento de $1{.}000$ avaliações. O AG teve o melhor equilíbrio entre fitness médio ($0{,}8518$) e parcimônia, e o CLONALG alcançou o maior pico individual ($0{,}8968$), com maior dispersão entre sementes. O Binary PSO reteve cerca de metade dos genes, o que atribuímos à sigmoide canônica, possivelmente agravada pela inicialização simétrica das velocidades, e não testamos essa hipótese isoladamente. Em três instâncias controladas, o AG manteve a melhor média de fitness e o CLONALG o segundo lugar, com diferenças significativas (Mann-Whitney) na maioria dos pares, o que indica que o padrão é robusto a variações de $N$ e $D$.
 
 O trabalho tem limitações em ambas as partes. Na Parte~1, o recorte de seis gêneros contrastantes torna o problema mais fácil que o original de $114$ gêneros, e os atributos do Spotify são agregados por faixa, sem a variação temporal do áudio. Como a escolha dos hiperparâmetros e a estimativa de CV usam as mesmas dobras, os valores de CV são otimistas, e a estimativa sem viés é a do holdout. Além disso, algumas configurações finais fixadas no código não seguiram estritamente o máximo numérico da grade de CV: no Random Forest ($n=100$ vs.\ $200$) e na Árvore (\texttt{entropy} vs.\ \texttt{gini} com profundidade $10$), as diferenças ficaram bem abaixo de um desvio-padrão ($0{,}001$ e $0{,}008$, respectivamente), enquanto no $k$-NN a diferença entre $k=11$ ponderado por distância ($0{,}767$) e $k=21$ uniforme ($0{,}772$) foi de $0{,}005$, também abaixo de um desvio-padrão. Na Parte~2, a instância é sintética e pequena ($80$ amostras de desenvolvimento e apenas $20$ de teste), o que torna o F1 de teste muito ruidoso. Houve forte queda entre a CV ($0{,}75$--$0{,}86$) e o teste ($0{,}49$--$0{,}51$), caracterizando \textit{overfitting} de seleção. Mais importante, o baseline aleatório viável obteve F1 de teste ($0{,}5170$) igual ou superior ao dos três métodos ($0{,}4909$--$0{,}5091$), todos próximos do acaso para duas classes balanceadas. Portanto, a vantagem das meta-heurísticas é clara na função objetivo e na parcimônia, mas não ficou demonstrada em generalização, e só há ganho nítido sobre o uso dos $300$ genes ($0{,}3732$). Por fim, as conclusões sobre o PSO valem para a variante implementada (sigmoide canônica), e não para o PSO binário em geral.
 
-Como melhorias para a Parte~1, é possível aplicar uma regra estrita de seleção automática baseada na CV (como o critério de um desvio-padrão em todos os modelos) ou validação cruzada aninhada para eliminar qualquer viés de escolha e otimismo, ampliar o número de gêneros e incluir métricas por classe, e tratar colaborações em \texttt{artists} (entradas do tipo ``A;B'') no agrupamento, para impedir que o mesmo artista apareça em treino e teste. Na Parte~2, é possível trocar a sigmoide por funções de transferência em forma de V e alinhar a inicialização das velocidades à esparsidade das posições, aumentar $\alpha$ ou usar CV repetida e um conjunto de teste maior para reduzir o \textit{overfitting} de seleção, medir a recuperação dos $15$ genes informativos conhecidos, aproveitando o \textit{ground truth}, e testar outras instâncias (valores de $N$, $D$ e razão sinal/ruído) para avaliar a robustez dos métodos.
+Como melhorias para a Parte~1, é possível aplicar uma regra estrita de seleção automática baseada na CV (como o critério de um desvio-padrão em todos os modelos) ou validação cruzada aninhada para eliminar qualquer viés de escolha e otimismo, ampliar o número de gêneros e incluir métricas por classe, e tratar colaborações em \texttt{artists} (entradas do tipo ``A;B'') no agrupamento, para impedir que o mesmo artista apareça em treino e teste. Na Parte~2, é possível trocar a sigmoide por funções de transferência em forma de V e alinhar a inicialização das velocidades à esparsidade das posições, aumentar $\alpha$ ou usar CV repetida e um conjunto de teste maior para reduzir o \textit{overfitting} de seleção, medir a recuperação dos $15$ genes informativos conhecidos, aproveitando o \textit{ground truth}, e investigar a recuperação dos genes informativos sob diferentes razões sinal/ruído.
 
 Código, instruções de reprodução e sementes: \url{https://github.com/dannielvh/Trabalho-Final-IA}, no \texttt{README.md}.
 

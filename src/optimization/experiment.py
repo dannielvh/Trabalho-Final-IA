@@ -25,6 +25,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from scipy.stats import mannwhitneyu
 
 try:
     from .problem import GeneSelectionProblem
@@ -41,6 +42,33 @@ except (ImportError, ValueError):
 
 
 DEFAULT_SEEDS: List[int] = [101, 102, 103, 104, 105, 106, 107, 108, 109, 110]
+
+# Instâncias controladas para avaliar a robustez dos três métodos.
+# A primeira é a instância principal reportada no relatório; as demais variam
+# tamanho amostral, dimensionalidade, número de genes informativos e ruído.
+INSTANCES: List[Dict[str, Any]] = [
+    {
+        "id": "I1",
+        "label": "Principal (N=100, D=300)",
+        "n_samples": 100, "n_features": 300,
+        "n_informative": 15, "n_redundant": 10,
+        "alpha": 0.05, "instance_seed": 42,
+    },
+    {
+        "id": "I2",
+        "label": "Amostra maior (N=200, D=300)",
+        "n_samples": 200, "n_features": 300,
+        "n_informative": 20, "n_redundant": 15,
+        "alpha": 0.05, "instance_seed": 123,
+    },
+    {
+        "id": "I3",
+        "label": "Alta dimensionalidade (N=100, D=500)",
+        "n_samples": 100, "n_features": 500,
+        "n_informative": 10, "n_redundant": 20,
+        "alpha": 0.05, "instance_seed": 7,
+    },
+]
 
 
 def interpolate_convergence(
@@ -204,10 +232,17 @@ def build_summary_table(
     """Consolida métricas estatísticas (média, desvio, mediana, IQR) por método."""
     summary_rows: List[Dict[str, Any]] = []
 
-    for metodo, grp in df_runs.groupby("metodo", sort=False):
+    if "instancia" in df_runs.columns:
+        grupos = list(df_runs.groupby(["instancia", "metodo"], sort=False))
+        chaves = [(inst, met) for (inst, met), _ in grupos]
+    else:
+        grupos = list(df_runs.groupby("metodo", sort=False))
+        chaves = [(None, met) for met, _ in grupos]
+
+    for (instancia, metodo), (_, grp) in zip(chaves, grupos):
         fits = grp["best_fitness_cv"].values
         q75, q25 = np.percentile(fits, [75, 25])
-        summary_rows.append({
+        linha = {
             "metodo": metodo,
             "melhor_fitness": float(np.max(fits)),
             "media_fitness": float(np.mean(fits)),
@@ -221,10 +256,76 @@ def build_summary_table(
             "viabilidade_pct": float(grp["viavel"].mean() * 100.0),
             "media_avaliacoes": float(grp["avaliacoes"].mean()),
             "media_tempo_seg": float(grp["tempo_seg"].mean()),
-        })
+        }
+        if instancia is not None:
+            linha["instancia"] = instancia
+        summary_rows.append(linha)
 
     summary_rows.extend(baselines)
     return pd.DataFrame(summary_rows)
+
+
+def compute_statistical_tests(df_runs: pd.DataFrame) -> pd.DataFrame:
+    """
+    Teste de Mann-Whitney bilateral entre cada par de métodos, por instância,
+    sobre o melhor fitness da CV das execuções independentes.
+    """
+    registros: List[Dict[str, Any]] = []
+    if "instancia" in df_runs.columns:
+        blocos = df_runs.groupby("instancia", sort=False)
+    else:
+        blocos = [("unica", df_runs)]
+
+    for instancia, grp in blocos:
+        metodos = [m for m in ["AG", "Binary PSO", "CLONALG"] if m in set(grp["metodo"])]
+        for i, metodo_a in enumerate(metodos):
+            for metodo_b in metodos[i + 1:]:
+                amostra_a = grp.loc[grp["metodo"] == metodo_a, "best_fitness_cv"].values
+                amostra_b = grp.loc[grp["metodo"] == metodo_b, "best_fitness_cv"].values
+                if len(amostra_a) < 2 or len(amostra_b) < 2:
+                    continue
+                stat, p_valor = mannwhitneyu(amostra_a, amostra_b, alternative="two-sided")
+                registros.append({
+                    "instancia": instancia,
+                    "metodo_a": metodo_a,
+                    "metodo_b": metodo_b,
+                    "u_stat": float(stat),
+                    "p_value": float(p_valor),
+                    "significativo_5pct": bool(p_valor < 0.05),
+                    "melhor_media": metodo_a if np.mean(amostra_a) >= np.mean(amostra_b) else metodo_b,
+                })
+    return pd.DataFrame(registros)
+
+
+def plot_instance_robustness(df_summary: pd.DataFrame, output_path: Path) -> None:
+    """Barras agrupadas do fitness médio por instância e método."""
+    if "instancia" not in df_summary.columns:
+        return
+    metodos = ["AG", "Binary PSO", "CLONALG"]
+    instancias = [i for i in df_summary["instancia"].dropna().unique()]
+    cores = {"AG": "#1f77b4", "Binary PSO": "#ff7f0e", "CLONALG": "#2ca02c"}
+
+    fig, ax = plt.subplots(figsize=(9, 5))
+    largura = 0.8 / max(1, len(metodos))
+    x = np.arange(len(instancias))
+    for idx, metodo in enumerate(metodos):
+        vals = []
+        for inst in instancias:
+            linha = df_summary[(df_summary["instancia"] == inst) & (df_summary["metodo"] == metodo)]
+            vals.append(float(linha["media_fitness"].iloc[0]) if not linha.empty else np.nan)
+        ax.bar(x + idx * largura - 0.4 + largura / 2, vals, width=largura,
+               label=metodo, color=cores[metodo], edgecolor="black", alpha=0.85)
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(instancias)
+    ax.set_ylabel("Fitness médio na CV (Desenvolvimento)")
+    ax.set_xlabel("Instância")
+    ax.set_title("Robustez dos Métodos em Múltiplas Instâncias", fontsize=12, fontweight="bold")
+    ax.legend(title="Método")
+    ax.grid(True, axis="y", linestyle="--", alpha=0.4)
+    plt.tight_layout()
+    fig.savefig(output_path, dpi=200)
+    plt.close(fig)
 
 
 def plot_convergence(
@@ -319,9 +420,14 @@ def run_experiment(
     max_evaluations: int = 1000,
     seeds: Optional[List[int]] = None,
     output_dir: Optional[Path] = None,
+    instances: Optional[List[Dict[str, Any]]] = None,
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """
     Executa o protocolo experimental completo e salva tabelas e figuras.
+
+    Se ``instances`` não for fornecido, roda apenas uma instância construída a
+    partir dos parâmetros escalares (compatibilidade retroativa). Caso contrário,
+    avalia todos os métodos em cada instância e agrega os resultados.
     """
     if seeds is None:
         seeds = DEFAULT_SEEDS
@@ -329,61 +435,131 @@ def run_experiment(
     if output_dir is None:
         output_dir = Path(__file__).resolve().parents[2] / "results"
 
+    if instances is None:
+        instances = [{
+            "id": "I1",
+            "label": "Principal",
+            "n_samples": n_samples,
+            "n_features": n_features,
+            "n_informative": n_informative,
+            "n_redundant": n_redundant,
+            "alpha": alpha,
+            "instance_seed": instance_seed,
+        }]
+
     tables_dir = output_dir / "tables"
     figures_dir = output_dir / "figures"
     tables_dir.mkdir(parents=True, exist_ok=True)
     figures_dir.mkdir(parents=True, exist_ok=True)
 
-    problem = GeneSelectionProblem(
-        n_samples=n_samples,
-        n_features=n_features,
-        n_informative=n_informative,
-        n_redundant=n_redundant,
-        alpha=alpha,
-        seed=instance_seed,
-    )
-
-    baselines = compute_baselines(problem, seeds)
-    eval_grid = np.linspace(1, max_evaluations, 50)
-
     all_rows: List[Dict[str, Any]] = []
-    curves_by_method: Dict[str, np.ndarray] = {}
+    summary_frames: List[pd.DataFrame] = []
+    per_instance: List[Dict[str, Any]] = []
 
-    for method_name in ["AG", "Binary PSO", "CLONALG"]:
-        print(f"Executando {method_name} ({len(seeds)} sementes, orçamento={max_evaluations} avaliações)...")
-        rows, curves = run_single_method(
-            method_name=method_name,
-            problem=problem,
-            seeds=seeds,
-            max_evaluations=max_evaluations,
-            eval_grid=eval_grid,
+    for inst in instances:
+        inst_id = inst["id"]
+        print(f"\n=== Instância {inst_id}: {inst.get('label', '')} ===")
+        problem = GeneSelectionProblem(
+            n_samples=inst.get("n_samples", n_samples),
+            n_features=inst.get("n_features", n_features),
+            n_informative=inst.get("n_informative", n_informative),
+            n_redundant=inst.get("n_redundant", n_redundant),
+            alpha=inst.get("alpha", alpha),
+            seed=inst.get("instance_seed", instance_seed),
         )
-        all_rows.extend(rows)
-        curves_by_method[method_name] = curves
+
+        baselines = compute_baselines(problem, seeds)
+        for baseline in baselines:
+            baseline["instancia"] = inst_id
+
+        eval_grid = np.linspace(1, max_evaluations, 50)
+        rows_inst: List[Dict[str, Any]] = []
+        curves_by_method: Dict[str, np.ndarray] = {}
+
+        for method_name in ["AG", "Binary PSO", "CLONALG"]:
+            print(f"Executando {method_name} ({len(seeds)} sementes, "
+                  f"orçamento={max_evaluations} avaliações)...")
+            rows, curves = run_single_method(
+                method_name=method_name,
+                problem=problem,
+                seeds=seeds,
+                max_evaluations=max_evaluations,
+                eval_grid=eval_grid,
+            )
+            for row in rows:
+                row["instancia"] = inst_id
+            rows_inst.extend(rows)
+            curves_by_method[method_name] = curves
+
+        df_runs_inst = pd.DataFrame(rows_inst)
+        df_summary_inst = build_summary_table(df_runs_inst, baselines)
+
+        all_rows.extend(rows_inst)
+        summary_frames.append(df_summary_inst)
+        per_instance.append({
+            "inst": inst,
+            "df_runs": df_runs_inst,
+            "curves": curves_by_method,
+            "baselines": baselines,
+            "eval_grid": eval_grid,
+        })
 
     df_runs = pd.DataFrame(all_rows)
-    df_summary = build_summary_table(df_runs, baselines)
+    df_summary = pd.concat(summary_frames, ignore_index=True)
 
-    # Salva tabelas em CSV e Markdown
+    # Ordena colunas deixando a instância em primeiro lugar
+    cols_runs = ["instancia"] + [c for c in df_runs.columns if c != "instancia"]
+    cols_summary = ["instancia"] + [c for c in df_summary.columns if c != "instancia"]
+    df_runs = df_runs[cols_runs]
+    df_summary = df_summary[cols_summary]
+
+    # Salva tabelas em CSV
     df_runs.to_csv(tables_dir / "runs_detalhados.csv", index=False)
     df_summary.to_csv(tables_dir / "resumo_comparativo.csv", index=False)
 
-    md_table = df_summary.to_markdown(index=False, floatfmt=".4f")
+    # Markdown com uma seção por instância
     with open(tables_dir / "resumo_comparativo.md", "w", encoding="utf-8") as f:
         f.write("# Resumo Comparativo — Problema 33 (Seleção de Genes)\n\n")
-        f.write(f"- **Instância:** N={n_samples} amostras (80% dev / 20% teste), D={n_features} genes, alpha={alpha}, seed={instance_seed}\n")
         f.write(f"- **Orçamento:** {max_evaluations} avaliações por execução\n")
-        f.write(f"- **Sementes ({len(seeds)}):** {seeds}\n\n")
-        f.write(md_table + "\n")
+        f.write(f"- **Sementes ({len(seeds)}):** {seeds}\n")
+        f.write(f"- **Instâncias ({len(instances)}):** "
+                + "; ".join(f"{i['id']} ({i.get('label', '')})" for i in instances) + "\n\n")
+        for inst in instances:
+            sub = df_summary[df_summary["instancia"] == inst["id"]].drop(columns=["instancia"])
+            f.write(f"## Instância {inst['id']} — {inst.get('label', '')}\n\n")
+            f.write(f"- N={inst.get('n_samples', n_samples)} amostras (80% dev / 20% teste), "
+                    f"D={inst.get('n_features', n_features)} genes, "
+                    f"alpha={inst.get('alpha', alpha)}, seed={inst.get('instance_seed', instance_seed)}\n\n")
+            f.write(sub.to_markdown(index=False, floatfmt=".4f") + "\n\n")
 
-    # Salva gráficos
+    # Figuras canônicas usam a instância principal (primeira)
+    primaria = per_instance[0]
     plot_convergence(
-        eval_grid=eval_grid,
-        curves_by_method=curves_by_method,
-        baseline_all_fitness=baselines[0]["media_fitness"],
+        eval_grid=primaria["eval_grid"],
+        curves_by_method=primaria["curves"],
+        baseline_all_fitness=primaria["baselines"][0]["media_fitness"],
         output_path=figures_dir / "curva_convergencia.png",
     )
-    plot_boxplots(df_runs=df_runs, output_path=figures_dir / "boxplot_fitness_e_genes.png")
+    plot_boxplots(df_runs=primaria["df_runs"], output_path=figures_dir / "boxplot_fitness_e_genes.png")
+
+    # Figuras adicionais por instância (quando houver mais de uma)
+    if len(per_instance) > 1:
+        for item in per_instance[1:]:
+            inst_id = item["inst"]["id"].lower()
+            plot_convergence(
+                eval_grid=item["eval_grid"],
+                curves_by_method=item["curves"],
+                baseline_all_fitness=item["baselines"][0]["media_fitness"],
+                output_path=figures_dir / f"curva_convergencia_{inst_id}.png",
+            )
+            plot_boxplots(df_runs=item["df_runs"],
+                          output_path=figures_dir / f"boxplot_{inst_id}.png")
+        plot_instance_robustness(df_summary, figures_dir / "robustez_instancias.png")
+
+    # Testes estatísticos de Mann-Whitney por instância
+    df_stats = compute_statistical_tests(df_runs)
+    if not df_stats.empty:
+        df_stats.to_csv(tables_dir / "testes_estatisticos.csv", index=False)
 
     return df_runs, df_summary
 
@@ -392,13 +568,20 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Protocolo experimental comparativo do Problema 33.")
     parser.add_argument("--max-evals", type=int, default=1000, help="Orçamento de avaliações por execução.")
     parser.add_argument("--n-seeds", type=int, default=10, help="Quantidade de sementes independentes.")
+    parser.add_argument("--single-instance", action="store_true",
+                        help="Roda apenas a instância principal (padrão: todas as três).")
     args = parser.parse_args()
 
     selected_seeds = DEFAULT_SEEDS[: args.n_seeds] if args.n_seeds <= len(DEFAULT_SEEDS) else [
         101 + i for i in range(args.n_seeds)
     ]
 
-    _, summary = run_experiment(max_evaluations=args.max_evals, seeds=selected_seeds)
+    selected_instances = INSTANCES[:1] if args.single_instance else INSTANCES
+    _, summary = run_experiment(
+        max_evaluations=args.max_evals,
+        seeds=selected_seeds,
+        instances=selected_instances,
+    )
     print("\n" + "=" * 75)
     print("RESUMO COMPARATIVO CONSOLIDADO:")
     print("=" * 75)
